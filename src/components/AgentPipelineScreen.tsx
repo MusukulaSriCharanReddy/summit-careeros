@@ -25,10 +25,19 @@ export function AgentPipelineScreen({
   onBackToOnboarding,
 }: AgentPipelineScreenProps) {
   const doneCount = agents.filter((a) => a.status === 'done').length;
+  const activeAgent = agents.find((a) => a.status === 'running');
 
   return (
     <main className="max-w-2xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-7 sm:p-10 space-y-8">
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {errorMessage
+            ? `Plan generation paused: ${errorMessage}`
+            : activeAgent
+            ? `${activeAgent.name} is running. ${doneCount} of ${agents.length} agents complete.`
+            : `${doneCount} of ${agents.length} agents complete.`}
+        </div>
+
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm font-medium text-sky-700">
@@ -47,7 +56,11 @@ export function AgentPipelineScreen({
           </p>
         </div>
 
-        <ol className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
+        <ol
+          aria-live="polite"
+          aria-label="Career OS generation pipeline status"
+          className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden"
+        >
           {agents.map((agent, idx) => {
             const statusText =
               agent.status === 'done'

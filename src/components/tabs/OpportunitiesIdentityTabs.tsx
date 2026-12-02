@@ -227,12 +227,14 @@ export function IdentityTab({ scoutCoach }: IdentityTabProps) {
         <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
           {interview.map((item, idx) => {
             const isOpen = openQuestionIdx === idx;
+            const panelId = `interview-tip-${idx}`;
             return (
               <div key={idx} className="bg-white">
                 <button
                   type="button"
                   onClick={() => setOpenQuestionIdx(isOpen ? null : idx)}
                   aria-expanded={isOpen}
+                  aria-controls={panelId}
                   className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-4 hover:bg-slate-50/90 transition-colors cursor-pointer"
                 >
                   <span className="text-sm font-medium text-slate-900">
@@ -249,7 +251,10 @@ export function IdentityTab({ scoutCoach }: IdentityTabProps) {
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-4 pb-4 pt-1 text-sm text-slate-700 leading-relaxed bg-sky-50/40">
+                  <div
+                    id={panelId}
+                    className="px-4 pb-4 pt-1 text-sm text-slate-700 leading-relaxed bg-sky-50/40"
+                  >
                     <span className="font-medium text-sky-900">Tip: </span>
                     {item.tip}
                   </div>

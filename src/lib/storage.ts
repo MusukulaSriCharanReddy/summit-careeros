@@ -33,6 +33,10 @@ function safeSet<T>(key: string, value: T): void {
   }
 }
 
+/**
+ * Loads all persisted Summit Career OS state from browser localStorage,
+ * safely returning defaults if data is missing or corrupted.
+ */
 export function loadStoredState(): {
   profile: UserProfile | null;
   plan: CareerPlan | null;

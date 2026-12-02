@@ -81,6 +81,7 @@ export default function App() {
   const [agents, setAgents] = useState<PipelineAgent[]>(INITIAL_AGENTS);
   const [pipelineError, setPipelineError] = useState<string | null>(null);
   const cachedStrategistRef = useRef<StrategistResult | null>(null);
+  const pipelineInFlightRef = useRef(false);
   const timersRef = useRef<number[]>([]);
 
   const clearTimers = () => {
@@ -98,7 +99,10 @@ export default function App() {
     );
   };
 
+  /** Executes Agent Call A (Strategist) followed by Agent Call B (Scout/Coach/Planner). */
   const runPipeline = useCallback(async (targetProfile: UserProfile, reuseStrategist = false) => {
+    if (pipelineInFlightRef.current) return;
+    pipelineInFlightRef.current = true;
     clearTimers();
     setPipelineError(null);
     setScreen('pipeline');
@@ -114,6 +118,30 @@ export default function App() {
       );
     }
 
+    const parsePipelineJson = async <T,>(res: Response, fallback: string): Promise<T> => {
+      const raw = await res.text();
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        const msg =
+          typeof parsed === 'object' &&
+          parsed !== null &&
+          'error' in parsed &&
+          typeof (parsed as { error?: unknown }).error === 'string'
+            ? (parsed as { error: string }).error
+            : fallback;
+        throw new Error(msg);
+      }
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error(fallback);
+      }
+      return parsed as T;
+    };
+
     try {
       let strategistData = reuseStrategist ? cachedStrategistRef.current : null;
 
@@ -126,17 +154,16 @@ export default function App() {
 
         const resA = await fetch('/api/career/strategist', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
           body: JSON.stringify({ profile: targetProfile }),
         });
-        const dataA = await resA.json();
-        if (!resA.ok) {
-          throw new Error(
-            dataA?.error || 'Career Strategist could not finish right now. Please try again.'
-          );
-        }
-
-        strategistData = dataA as StrategistResult;
+        strategistData = await parsePipelineJson<StrategistResult>(
+          resA,
+          'Career Strategist could not finish right now. Please try again.'
+        );
         cachedStrategistRef.current = strategistData;
       }
 
@@ -160,18 +187,19 @@ export default function App() {
 
       const resB = await fetch('/api/career/scout-coach', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({
           profile: targetProfile,
           strategist: strategistData,
         }),
       });
-      const dataB = await resB.json();
-      if (!resB.ok) {
-        throw new Error(
-          dataB?.error || 'Opportunity Scout could not finish right now. Please try again.'
-        );
-      }
+      const scoutCoachData = await parsePipelineJson<ScoutCoachResult>(
+        resB,
+        'Opportunity Scout could not finish right now. Please try again.'
+      );
 
       clearTimers();
       setAgentStatuses({
@@ -182,7 +210,6 @@ export default function App() {
         planner: 'done',
       });
 
-      const scoutCoachData = dataB as ScoutCoachResult;
       const fullPlan: CareerPlan = {
         strategist: strategistData,
         scoutCoach: scoutCoachData,
@@ -218,6 +245,8 @@ export default function App() {
           ? err.message
           : 'Summit is busy right now. Please click Try again.'
       );
+    } finally {
+      pipelineInFlightRef.current = false;
     }
   }, []);
 
@@ -319,13 +348,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6FAFE] text-slate-900">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-sky-700 focus:border focus:border-sky-300 focus:rounded-lg focus:text-sm focus:font-medium no-print"
+      >
+        Skip to main content
+      </a>
+
       <Header
         hasPlan={Boolean(plan)}
         onNewProfile={handleNewProfile}
         onSavePdf={handleSavePdf}
       />
 
-      <div className="flex-1">
+      <div id="main-content" className="flex-1">
         {screen === 'onboarding' && (
           <OnboardingScreen
             initialProfile={profile}

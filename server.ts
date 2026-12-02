@@ -7,23 +7,30 @@ import {
   OPPORTUNITIES_CATALOG,
   OPPORTUNITIES_BY_ID,
   RESOURCES_CATALOG,
-  RESOURCES_BY_ID,
   getStageLabel,
 } from './src/data/catalog.ts';
+import {
+  formatFriendlyError,
+  generateWithModelFallback,
+  sanitizeErrorForLog,
+  sanitizeScoutCoachOutput,
+  sanitizeStrategistOutput,
+} from './src/server/aiHelpers.ts';
+import { createRateLimiter } from './src/server/rateLimit.ts';
+import {
+  validateChatRequest,
+  validateMatchRequest,
+  validateScoutCoachRequest,
+  validateStrategistRequest,
+} from './src/server/validation.ts';
 import type {
-  StrategistResult,
   ScoutCoachResult,
+  StrategistResult,
   UserProfile,
 } from './src/types/career.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const MODEL_FALLBACK_LIST = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3.1-flash-lite',
-] as const;
 
 const SYSTEM_RULES = `You are Summit, a calm, honest AI Career OS built for Indian students and early-career learners.
 STRICT RULES FOR EVERY RESPONSE:
@@ -34,7 +41,8 @@ STRICT RULES FOR EVERY RESPONSE:
 5. Whenever picking opportunities or learning resources, ONLY pick exact IDs from the provided fixed catalogs.
 6. Respect the user's agency: Summit suggests options; the student and their family make the final decisions.`;
 
-function getAIClient() {
+/** Creates a server-only Gemini SDK client using GEMINI_API_KEY from process.env. */
+function getAIClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
@@ -49,129 +57,32 @@ function getAIClient() {
   });
 }
 
-function safeParseModelJson<T>(rawText: string): T {
-  const trimmed = rawText.trim();
-  if (!trimmed) {
-    throw new Error('Empty response from Gemini');
-  }
-  const withoutFences = trimmed
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-  try {
-    return JSON.parse(withoutFences) as T;
-  } catch {
-    const start = withoutFences.indexOf('{');
-    const end = withoutFences.lastIndexOf('}');
-    if (start !== -1 && end > start) {
-      return JSON.parse(withoutFences.slice(start, end + 1)) as T;
-    }
-    throw new SyntaxError('Malformed JSON returned by model');
-  }
-}
-
+/** Runs a structured-JSON Gemini call with retry and model fallback chain. */
 async function generateStructuredJson<T>(
   label: string,
   contents: string,
   responseSchema: Record<string, unknown>
 ): Promise<T> {
   const ai = getAIClient();
-  let lastError: unknown;
-
-  for (let i = 0; i < MODEL_FALLBACK_LIST.length; i++) {
-    const model = MODEL_FALLBACK_LIST[i];
-    const hasNextModel = i < MODEL_FALLBACK_LIST.length - 1;
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction: SYSTEM_RULES,
-            responseMimeType: 'application/json',
-            responseSchema,
-          },
-        });
-        const parsed = safeParseModelJson<T>(response.text ?? '');
-        console.log(`[Summit AI] ${label} answered by model: ${model}`);
-        return parsed;
-      } catch (err: unknown) {
-        lastError = err;
-        const msg = err instanceof Error ? err.message : String(err);
-
-        const isNotFound =
-          msg.includes('404') ||
-          msg.includes('NOT_FOUND') ||
-          msg.includes('is not found');
-        if (isNotFound && hasNextModel) {
-          console.warn(
-            `[Summit AI] ${label}: model ${model} unavailable (404), trying next model.`
-          );
-          break;
-        }
-
-        const isFallbackRetryable =
-          err instanceof SyntaxError ||
-          msg.includes('429') ||
-          msg.includes('503') ||
-          msg.includes('RESOURCE_EXHAUSTED') ||
-          msg.includes('UNAVAILABLE') ||
-          msg.includes('overloaded') ||
-          msg.includes('500') ||
-          msg.includes('502') ||
-          msg.includes('504') ||
-          msg.includes('INTERNAL') ||
-          msg.includes('fetch failed') ||
-          msg.includes('Empty response');
-
-        if (!isFallbackRetryable) {
-          throw err;
-        }
-
-        if (attempt === 0) {
-          console.warn(
-            `[Summit AI] ${label}: ${model} failed (${msg.slice(0, 120)}), retrying once after 1.5s...`
-          );
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-        } else if (hasNextModel) {
-          console.warn(
-            `[Summit AI] ${label}: ${model} failed after retry, falling back to ${MODEL_FALLBACK_LIST[i + 1]}.`
-          );
-        }
-      }
-    }
-  }
-
-  throw lastError;
+  const { data } = await generateWithModelFallback<T>({
+    label,
+    callModel: async (model) => {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction: SYSTEM_RULES,
+          responseMimeType: 'application/json',
+          responseSchema,
+        },
+      });
+      return response.text ?? '';
+    },
+  });
+  return data;
 }
 
-function formatFriendlyError(err: unknown): { status: number; message: string } {
-  const raw = err instanceof Error ? err.message : String(err);
-  if (raw.includes('GEMINI_API_KEY is not configured')) {
-    return {
-      status: 500,
-      message: 'The AI service key is not set up yet. Please check Settings > Secrets and try again.',
-    };
-  }
-  if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED') || raw.includes('403')) {
-    return {
-      status: 403,
-      message: 'The AI service key could not be verified. Please check Settings > Secrets and try again.',
-    };
-  }
-  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
-    return {
-      status: 429,
-      message: 'Summit is busy right now due to high demand. Please wait a few seconds and click Try again.',
-    };
-  }
-  return {
-    status: 502,
-    message: 'Summit had trouble reaching the AI service right now. Please click Try again in a moment.',
-  };
-}
-
+/** Formats a validated student profile into a structured prompt block. */
 function formatProfilePrompt(profile: UserProfile): string {
   const stageLabel = getStageLabel(profile.stage);
   return `STUDENT PROFILE:
@@ -195,7 +106,6 @@ function formatProfilePrompt(profile: UserProfile): string {
 }
 
 const RESOURCE_IDS = RESOURCES_CATALOG.map((r) => r.id);
-const OPPORTUNITY_IDS = OPPORTUNITIES_CATALOG.map((o) => o.id);
 
 const RESOURCES_LIST_TEXT = RESOURCES_CATALOG.map(
   (r) => `- ${r.id} | ${r.title}`
@@ -471,21 +381,55 @@ const CHAT_SCHEMA = {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Safe, iframe-compatible security headers for all responses
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    next();
+  });
+
+  // Strict JSON payload size limit for API endpoints
+  app.use('/api', express.json({ limit: '256kb' }));
+
+  // Per-IP rate limiter on /api routes (45 requests per 60s window)
+  const apiRateLimiter = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 45,
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
 
+  app.use('/api/career', (req, res, next) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const decision = apiRateLimiter.check(clientIp);
+    res.setHeader('X-RateLimit-Remaining', String(decision.remaining));
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      res.status(429).json({
+        error: 'Too many requests in a short time. Please wait a few seconds and try again.',
+      });
+      return;
+    }
+    next();
+  });
+
   // Agent Call A: Profile Analyst + Career Strategist
   app.post('/api/career/strategist', async (req, res) => {
     try {
-      const profile = req.body?.profile as UserProfile | undefined;
-      if (!profile || !profile.name?.trim() || !profile.stage) {
-        res.status(400).json({ error: 'Please enter your name and select your current stage.' });
+      const validation = validateStrategistRequest(req.body);
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.error });
         return;
       }
 
+      const { profile } = validation.value;
       const prompt = `${formatProfilePrompt(profile)}
 
 FIXED RESOURCES CATALOG (ONLY use exact IDs from this list in skills[].resource_ids):
@@ -505,26 +449,9 @@ Remember: simple English, honest approximate LPA salary ranges, zero invented UR
         STRATEGIST_SCHEMA
       );
 
-      // Server-side guard: strictly filter resource_ids to fixed catalog
-      const cleaned: StrategistResult = {
-        ...parsed,
-        careers: (parsed.careers || []).slice(0, 3).map((c) => ({
-          ...c,
-          fit: Math.max(0, Math.min(100, Math.round(Number(c.fit) || 0))),
-        })),
-        skills: (parsed.skills || []).map((s) => ({
-          ...s,
-          current: Math.max(0, Math.min(5, Math.round(Number(s.current) || 0))),
-          target: Math.max(1, Math.min(5, Math.round(Number(s.target) || 3))),
-          resource_ids: Array.from(
-            new Set((s.resource_ids || []).filter((id) => Boolean(RESOURCES_BY_ID[id])))
-          ),
-        })),
-      };
-
-      res.json(cleaned);
+      res.json(sanitizeStrategistOutput(parsed));
     } catch (err) {
-      console.error('Strategist API error:', err);
+      console.error('Strategist API error:', sanitizeErrorForLog(err));
       const { status, message } = formatFriendlyError(err);
       res.status(status).json({ error: message });
     }
@@ -533,14 +460,13 @@ Remember: simple English, honest approximate LPA salary ranges, zero invented UR
   // Agent Call B: Opportunity Scout + Identity Coach + Weekly Planner
   app.post('/api/career/scout-coach', async (req, res) => {
     try {
-      const profile = req.body?.profile as UserProfile | undefined;
-      const strategist = req.body?.strategist as StrategistResult | undefined;
-
-      if (!profile || !strategist) {
-        res.status(400).json({ error: 'Profile and strategist plan are required.' });
+      const validation = validateScoutCoachRequest(req.body);
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.error });
         return;
       }
 
+      const { profile, strategist } = validation.value;
       const stageEligible = OPPORTUNITIES_CATALOG.filter((o) =>
         o.stages.includes(profile.stage)
       );
@@ -556,7 +482,7 @@ Remember: simple English, honest approximate LPA salary ranges, zero invented UR
 CHOSEN CAREER & PLAN SUMMARY:
 - Chosen Career: ${strategist.chosen_career}
 - Next Step Advice: ${strategist.next_step_advice}
-- Key Skills to Build: ${strategist.skills.map((s) => `${s.name} (${s.current}/5 -> ${s.target}/5)`).join(', ')}
+- Key Skills to Build: ${(strategist.skills || []).map((s) => `${s.name} (${s.current}/5 -> ${s.target}/5)`).join(', ')}
 
 FIXED OPPORTUNITIES CATALOG FOR THIS STAGE (pick 4 to 6 UNIQUE IDs strictly from this list):
 ${eligibleListText}
@@ -575,27 +501,9 @@ Act as Opportunity Scout, Identity Coach, and Weekly Planner.
         buildScoutCoachSchema(eligibleIds)
       );
 
-      // Strictly deduplicate & validate opportunity IDs against fixed catalog
-      const seen = new Set<string>();
-      const validOpportunities = (parsed.opportunities || []).filter((o) => {
-        if (!OPPORTUNITIES_BY_ID[o.id] || seen.has(o.id)) return false;
-        seen.add(o.id);
-        return true;
-      });
-
-      const cleaned: ScoutCoachResult = {
-        ...parsed,
-        opportunities: validOpportunities.slice(0, 6),
-        readiness: {
-          score: Math.max(0, Math.min(100, Math.round(Number(parsed.readiness?.score) || 35))),
-          strengths: parsed.readiness?.strengths || [],
-          gaps: parsed.readiness?.gaps || [],
-        },
-      };
-
-      res.json(cleaned);
+      res.json(sanitizeScoutCoachOutput(parsed));
     } catch (err) {
-      console.error('Scout-Coach API error:', err);
+      console.error('Scout-Coach API error:', sanitizeErrorForLog(err));
       const { status, message } = formatFriendlyError(err);
       res.status(status).json({ error: message });
     }
@@ -604,17 +512,13 @@ Act as Opportunity Scout, Identity Coach, and Weekly Planner.
   // Tab 7: Match me to an opportunity
   app.post('/api/career/match', async (req, res) => {
     try {
-      const { profile, strategist, opportunityText } = req.body as {
-        profile?: UserProfile;
-        strategist?: StrategistResult;
-        opportunityText?: string;
-      };
-
-      if (!profile || !strategist || !opportunityText?.trim()) {
-        res.status(400).json({ error: 'Please paste an internship, job, or hackathon description first.' });
+      const validation = validateMatchRequest(req.body);
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.error });
         return;
       }
 
+      const { profile, strategist, opportunityText } = validation.value;
       const skillsSummary = (strategist.skills || [])
         .map((s) => `${s.name} (current ${s.current}/5)`)
         .join(', ');
@@ -644,7 +548,7 @@ Honestly evaluate how well ${profile.name} matches this opportunity right now.
         match_score: Math.max(0, Math.min(100, Math.round(Number(parsed.match_score) || 0))),
       });
     } catch (err) {
-      console.error('Match API error:', err);
+      console.error('Match API error:', sanitizeErrorForLog(err));
       const { status, message } = formatFriendlyError(err);
       res.status(status).json({ error: message });
     }
@@ -653,26 +557,20 @@ Honestly evaluate how well ${profile.name} matches this opportunity right now.
   // Tab 8: Contextual AI Career Agent Chat & Mock Interview
   app.post('/api/career/chat', async (req, res) => {
     try {
-      const { profile, strategist, scoutCoach, history, message, mode } = req.body as {
-        profile?: UserProfile;
-        strategist?: StrategistResult;
-        scoutCoach?: ScoutCoachResult;
-        history?: { role: 'user' | 'assistant'; content: string }[];
-        message?: string;
-        mode?: 'chat' | 'mock_interview';
-      };
-
-      if (!profile || !strategist || !scoutCoach || !message?.trim()) {
-        res.status(400).json({ error: 'Please type a message to ask your Career Agent.' });
+      const validation = validateChatRequest(req.body);
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.error });
         return;
       }
+
+      const { profile, strategist, scoutCoach, history, message, mode } = validation.value;
 
       const oppNames = (scoutCoach.opportunities || [])
         .map((o) => OPPORTUNITIES_BY_ID[o.id]?.name)
         .filter(Boolean)
         .join(', ');
 
-      const recentHistory = (history || [])
+      const recentHistory = history
         .slice(-10)
         .map((h) => `${h.role === 'user' ? profile.name : 'Summit'}: ${h.content}`)
         .join('\n');
@@ -700,7 +598,7 @@ RECENT CONVERSATION:
 ${recentHistory || '(Start of conversation)'}
 
 LATEST MESSAGE FROM ${profile.name}:
-${message.slice(0, 2000)}
+${message}
 
 Respond in simple English. NEVER invent URLs or specific calendar dates.`;
 
@@ -711,7 +609,7 @@ Respond in simple English. NEVER invent URLs or specific calendar dates.`;
 
       res.json(parsed);
     } catch (err) {
-      console.error('Chat API error:', err);
+      console.error('Chat API error:', sanitizeErrorForLog(err));
       const { status, message } = formatFriendlyError(err);
       res.status(status).json({ error: message });
     }
@@ -730,13 +628,19 @@ Respond in simple English. NEVER invent URLs or specific calendar dates.`;
       res: express.Response,
       _next: express.NextFunction
     ) => {
-      console.error('API middleware error:', err);
-      res.status(400).json({ error: 'Invalid API request. Please try again.' });
+      console.error('API middleware error:', sanitizeErrorForLog(err));
+      const isTooLarge =
+        typeof err === 'object' &&
+        err !== null &&
+        'type' in err &&
+        (err as { type?: string }).type === 'entity.too.large';
+      res.status(isTooLarge ? 413 : 400).json({
+        error: isTooLarge
+          ? 'Request payload is too large. Please shorten your input and try again.'
+          : 'Invalid API request. Please try again.',
+      });
     }
   );
-
-  // Unused OPPORTUNITY_IDS reference check not needed; kept cleanly via catalog
-  void OPPORTUNITY_IDS;
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -760,6 +664,6 @@ Respond in simple English. NEVER invent URLs or specific calendar dates.`;
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+  console.error('Failed to start server:', sanitizeErrorForLog(err));
   process.exit(1);
 });

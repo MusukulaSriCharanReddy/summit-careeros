@@ -200,10 +200,10 @@ export function RoadmapTab({ strategist, checks, onToggleCheck }: RoadmapTabProp
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => onToggleCheck(checkKey)}
-                            className="sr-only"
+                            className="sr-only peer"
                           />
                           <span
-                            className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                            className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-focus-visible:ring-offset-2 ${
                               isChecked
                                 ? 'bg-sky-600 border-sky-600 text-white'
                                 : 'bg-white border-slate-300 text-transparent'

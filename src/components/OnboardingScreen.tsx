@@ -146,16 +146,17 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
           </div>
 
           <div className="space-y-2">
-            <span className="block text-sm font-medium text-slate-700">
+            <span id="stage-group-label" className="block text-sm font-medium text-slate-700">
               Current stage <span className="text-sky-600">*</span>
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div role="group" aria-labelledby="stage-group-label" className="flex flex-wrap gap-2">
               {STAGES.map((stage) => {
                 const active = profile.stage === stage.id;
                 return (
                   <button
                     key={stage.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setProfile({ ...profile, stage: stage.id as StageId })}
                     className={`px-3.5 py-2 text-sm font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                       active
@@ -198,10 +199,10 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
             </div>
 
             <div className="space-y-2">
-              <span className="block text-sm font-medium text-slate-700">
+              <span id="interests-group-label" className="block text-sm font-medium text-slate-700">
                 Areas of interest <span className="text-sky-600">*</span>
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div role="group" aria-labelledby="interests-group-label" className="flex flex-wrap gap-2">
                 {INTEREST_OPTIONS.map((interest) => {
                   const selected = profile.interests.includes(interest);
                   return (
@@ -230,10 +231,10 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
           </div>
 
           <div className="space-y-2">
-            <span className="block text-sm font-medium text-slate-700">
+            <span id="strengths-group-label" className="block text-sm font-medium text-slate-700">
               Your natural strengths
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div role="group" aria-labelledby="strengths-group-label" className="flex flex-wrap gap-2">
               {STRENGTH_OPTIONS.map((strength) => {
                 const selected = profile.strengths.includes(strength);
                 return (
@@ -306,16 +307,21 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-sm font-medium text-slate-700">
+              <span id="hours-group-label" className="block text-sm font-medium text-slate-700">
                 Hours per week
               </span>
-              <div className="grid grid-cols-5 gap-1.5 p-1 bg-slate-100/80 rounded-xl">
+              <div
+                role="group"
+                aria-labelledby="hours-group-label"
+                className="grid grid-cols-5 gap-1.5 p-1 bg-slate-100/80 rounded-xl"
+              >
                 {HOURS_OPTIONS.map((hrs) => {
                   const active = profile.hoursPerWeek === hrs;
                   return (
                     <button
                       key={hrs}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setProfile({ ...profile, hoursPerWeek: hrs })}
                       className={`py-2 text-xs font-mono tabular-nums font-medium rounded-lg transition-colors cursor-pointer ${
                         active
@@ -367,6 +373,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
                         <button
                           key={ans}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => handleRiasecChange(item.key, ans)}
                           className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                             active

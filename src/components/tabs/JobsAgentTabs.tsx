@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -55,6 +55,18 @@ function getDaysLeftInfo(deadline: string): { label: string; tone: string } {
   return { label: `${diffDays}d left`, tone: 'text-emerald-700 font-medium' };
 }
 
+/** Validates that a stored external URL uses http(s) before rendering it in an anchor tag. */
+function isSafeHttpUrl(url?: string): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** Parses an API response as JSON while protecting the UI against non-JSON error payloads. */
 async function parseJsonResponse<T>(res: Response, fallbackError: string): Promise<T> {
   const contentType = res.headers.get('content-type') || '';
   const raw = await res.text();
@@ -110,6 +122,7 @@ export function JobsTab({
   const [matching, setMatching] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const matchingRef = useRef(false);
 
   // New tracker entry form
   const [newName, setNewName] = useState('');
@@ -117,10 +130,12 @@ export function JobsTab({
   const [newStatus, setNewStatus] = useState<ApplicationStatus>('Saved');
 
   const runMatch = async () => {
+    if (matchingRef.current) return;
     if (!opportunityText.trim()) {
       setMatchError('Paste an internship, hackathon, scholarship, or job description first.');
       return;
     }
+    matchingRef.current = true;
     setMatching(true);
     setMatchError(null);
     try {
@@ -148,6 +163,7 @@ export function JobsTab({
           : 'Summit could not connect right now. Please try again.'
       );
     } finally {
+      matchingRef.current = false;
       setMatching(false);
     }
   };
@@ -230,7 +246,11 @@ export function JobsTab({
         </div>
 
         <div className="space-y-3">
+          <label htmlFor="opportunity-description-input" className="sr-only">
+            Paste internship, job, scholarship, or hackathon description
+          </label>
           <textarea
+            id="opportunity-description-input"
             rows={5}
             value={opportunityText}
             onChange={(e) => setOpportunityText(e.target.value)}
@@ -412,7 +432,11 @@ export function JobsTab({
         </div>
 
         <form onSubmit={handleAddTracker} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <label htmlFor="tracker-name-input" className="sr-only">
+            Opportunity name
+          </label>
           <input
+            id="tracker-name-input"
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -474,12 +498,12 @@ export function JobsTab({
                       <td className="py-3 pr-4 font-medium text-slate-900">
                         <div className="flex items-center gap-1.5">
                           <span>{item.name}</span>
-                          {item.url && (
+                          {isSafeHttpUrl(item.url) && (
                             <a
                               href={item.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              aria-label={`Open ${item.name}`}
+                              aria-label={`Open ${item.name} in a new tab`}
                               className="text-sky-600 hover:text-sky-800"
                             >
                               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -575,10 +599,11 @@ export function AgentTab({
     mode: 'chat' | 'mock_interview';
   } | null>(null);
   const [mockMode, setMockMode] = useState(false);
+  const sendingRef = useRef(false);
 
   const sendMessage = async (text: string, mode: 'chat' | 'mock_interview' = 'chat') => {
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sendingRef.current) return;
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -590,6 +615,7 @@ export function AgentTab({
     const nextHistory = [...chat, userMsg];
     onUpdateChat(nextHistory);
     setInput('');
+    sendingRef.current = true;
     setSending(true);
     setChatError(null);
     setLastAttempt({ text: trimmed, mode });
@@ -631,13 +657,15 @@ export function AgentTab({
           : 'Summit could not reply right now. Please try again.'
       );
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
 
   const handleRetryLast = async () => {
-    if (!lastAttempt || sending) return;
+    if (!lastAttempt || sendingRef.current) return;
     // Retry without duplicating the last user message
+    sendingRef.current = true;
     setSending(true);
     setChatError(null);
     try {
@@ -676,6 +704,7 @@ export function AgentTab({
           : 'Summit could not reply right now. Please try again.'
       );
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -716,10 +745,10 @@ export function AgentTab({
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => onToggleCheck(checkKey)}
-                      className="sr-only"
+                      className="sr-only peer"
                     />
                     <span
-                      className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-focus-visible:ring-offset-2 ${
                         isChecked
                           ? 'bg-sky-600 border-sky-600 text-white'
                           : 'bg-white border-slate-300 text-transparent'
@@ -789,7 +818,13 @@ export function AgentTab({
         </div>
 
         {/* Chat transcript */}
-        <div className="min-h-[260px] max-h-[460px] overflow-y-auto rounded-xl border border-slate-200/80 bg-[#F9FCFF] p-4 space-y-4">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label="AI Career Agent conversation"
+          className="min-h-[260px] max-h-[460px] overflow-y-auto rounded-xl border border-slate-200/80 bg-[#F9FCFF] p-4 space-y-4"
+        >
           {chat.length === 0 ? (
             <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4 space-y-2">
               <p className="text-sm font-medium text-slate-700">
@@ -862,7 +897,11 @@ export function AgentTab({
         )}
 
         <form onSubmit={handleSubmit} className="flex items-center gap-2.5">
+          <label htmlFor="career-agent-chat-input" className="sr-only">
+            Message your AI Career Agent
+          </label>
           <input
+            id="career-agent-chat-input"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}

@@ -1,3 +1,4 @@
+import { useRef, type KeyboardEvent } from 'react';
 import { getStageLabel, OPPORTUNITIES_BY_ID, RESOURCES_BY_ID } from '../data/catalog.ts';
 import type {
   CareerPlan,
@@ -55,6 +56,27 @@ export function DashboardScreen({
   onUpdateChat,
 }: DashboardScreenProps) {
   const { strategist, scoutCoach } = plan;
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  /** Supports WAI-ARIA keyboard navigation across the 8 Career OS tabs. */
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      nextIdx = (currentIdx + 1) % TABS.length;
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      nextIdx = (currentIdx - 1 + TABS.length) % TABS.length;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = TABS.length - 1;
+    }
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      onSelectTab(TABS[nextIdx].id);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  };
 
   // Compute dynamic Progress % from all checkboxes (Roadmap goals + 7-day plan + 5 weekly tasks)
   const allCheckKeys: string[] = [];
@@ -159,18 +181,27 @@ export function DashboardScreen({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start no-print">
         {/* Left Sidebar with 8 Numbered Tabs */}
         <aside className="lg:col-span-3 lg:sticky lg:top-24">
-          <nav
+          <div
+            role="tablist"
             aria-label="Career OS sections"
             className="bg-white rounded-2xl border border-slate-200/80 p-2 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible"
           >
-            {TABS.map((tab) => {
+            {TABS.map((tab, idx) => {
               const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`tab-${tab.id}`}
+                  role="tab"
                   type="button"
+                  aria-selected={active}
+                  aria-controls={`panel-${tab.id}`}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => onSelectTab(tab.id)}
-                  aria-current={active ? 'page' : undefined}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600 ${
                     active
                       ? 'bg-sky-50 text-sky-800 font-semibold'
@@ -188,11 +219,17 @@ export function DashboardScreen({
                 </button>
               );
             })}
-          </nav>
+          </div>
         </aside>
 
         {/* Active Tab Content */}
-        <main className="lg:col-span-9 min-w-0">
+        <main
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+          tabIndex={0}
+          className="lg:col-span-9 min-w-0"
+        >
           {activeTab === 'discover' && (
             <DiscoverTab profile={profile} strategist={strategist} />
           )}
