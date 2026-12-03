@@ -5,6 +5,7 @@ import { Header } from './components/Header.tsx';
 import { OnboardingScreen } from './components/OnboardingScreen.tsx';
 import { useCareerPlan } from './hooks/useCareerPlan.ts';
 import { usePersistentState } from './hooks/usePersistentState.ts';
+import { scrollToTop } from './lib/scroll.ts';
 import type { AppScreen, UserProfile } from './types/career.ts';
 
 /** Root application component coordinating Onboarding, Agent Pipeline, and Dashboard screens. */
@@ -50,7 +51,7 @@ export default function App() {
     resetPipeline();
     resetAllState();
     setScreen('onboarding');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop();
   };
 
   const handleSavePdf = () => {

@@ -5,9 +5,13 @@ import {
   API_PREFIX,
   API_ROUTES,
   CAREER_API_PREFIX,
+  COOP_HEADER_VALUE,
+  HSTS_HEADER_VALUE,
   JSON_BODY_LIMIT,
+  PRODUCTION_CSP,
   RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_WINDOW_MS,
+  X_FRAME_OPTIONS_VALUE,
 } from './config.ts';
 import { logger } from './logger.ts';
 import { createRateLimiter } from './rateLimit.ts';
@@ -25,6 +29,10 @@ const PROJECT_ROOT = path.resolve(__dirname, '../..');
 export interface CreateAppOptions {
   /** Mounts Vite dev middleware or static dist assets when true (default: true). */
   mountFrontend?: boolean;
+  /** Enables strict production headers such as CSP, HSTS, COOP, and X-Frame-Options. */
+  isProduction?: boolean;
+  /** Overrides per-IP rate-limit ceiling per window (defaults to RATE_LIMIT_MAX_REQUESTS). */
+  rateLimitMaxRequests?: number;
 }
 
 /**
@@ -32,17 +40,28 @@ export interface CreateAppOptions {
  * per-IP rate limiting, all /api routes, JSON fallback error handlers, and Vite/static SPA serving.
  */
 export async function createApp(options: CreateAppOptions = {}): Promise<Express> {
-  const { mountFrontend = true } = options;
+  const {
+    mountFrontend = true,
+    isProduction = process.env.NODE_ENV === 'production',
+    rateLimitMaxRequests = RATE_LIMIT_MAX_REQUESTS,
+  } = options;
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  // Safe, iframe-compatible security headers for all responses
+  // Baseline security headers on every response; strict CSP/HSTS/frame-deny in production only
+  // so the AI Studio development preview iframe keeps working seamlessly.
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('X-DNS-Prefetch-Control', 'off');
+    if (isProduction) {
+      res.setHeader('Content-Security-Policy', PRODUCTION_CSP);
+      res.setHeader('Strict-Transport-Security', HSTS_HEADER_VALUE);
+      res.setHeader('X-Frame-Options', X_FRAME_OPTIONS_VALUE);
+      res.setHeader('Cross-Origin-Opener-Policy', COOP_HEADER_VALUE);
+    }
     next();
   });
 
@@ -52,7 +71,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
   // Per-IP rate limiter on /api/career routes
   const apiRateLimiter = createRateLimiter({
     windowMs: RATE_LIMIT_WINDOW_MS,
-    maxRequests: RATE_LIMIT_MAX_REQUESTS,
+    maxRequests: rateLimitMaxRequests,
   });
 
   app.get(API_ROUTES.health, handleHealth);

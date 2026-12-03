@@ -5,6 +5,7 @@ import type { UserProfile } from '../types/career.ts';
 export interface InterestStrengthSectionProps {
   profile: UserProfile;
   onUpdate: (patch: Partial<UserProfile>) => void;
+  interestsError?: string | null;
 }
 
 function toggleItem(list: string[], item: string): string[] {
@@ -12,7 +13,11 @@ function toggleItem(list: string[], item: string): string[] {
 }
 
 /** Captures multi-select interests/strengths, hobbies, existing skills, career goal, and weekly hours. */
-export function InterestStrengthSection({ profile, onUpdate }: InterestStrengthSectionProps) {
+export function InterestStrengthSection({
+  profile,
+  onUpdate,
+  interestsError,
+}: InterestStrengthSectionProps) {
   return (
     <section className="space-y-7">
       <div className="space-y-3">
@@ -25,11 +30,12 @@ export function InterestStrengthSection({ profile, onUpdate }: InterestStrengthS
 
         <div className="space-y-2">
           <span id="interests-group-label" className="block text-sm font-medium text-slate-700">
-            Areas of interest <span className="text-sky-600">*</span>
+            Areas of interest <span className="text-sky-600" aria-hidden="true">*</span>
           </span>
           <div
             role="group"
             aria-labelledby="interests-group-label"
+            aria-describedby={interestsError ? 'interests-error' : undefined}
             className="flex flex-wrap gap-2"
           >
             {INTEREST_OPTIONS.map((interest) => {
@@ -51,6 +57,11 @@ export function InterestStrengthSection({ profile, onUpdate }: InterestStrengthS
               );
             })}
           </div>
+          {interestsError && (
+            <p id="interests-error" role="alert" className="text-xs text-rose-700">
+              {interestsError}
+            </p>
+          )}
         </div>
       </div>
 

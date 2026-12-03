@@ -32,6 +32,9 @@ export const MODEL_RETRY_DELAY_MS = 1500;
 /** Total attempts per model before falling back to the next model. */
 export const MODEL_MAX_ATTEMPTS = 2;
 
+/** Maximum time (ms) to wait for a single Gemini API request before timing out. */
+export const GEMINI_TIMEOUT_MS = 30_000;
+
 /** Maximum pasted opportunity characters embedded into the match prompt. */
 export const OPPORTUNITY_PROMPT_MAX_CHARS = 5000;
 
@@ -43,6 +46,30 @@ export const MIN_STAGE_OPPORTUNITIES = 4;
 
 /** Custom HTTP User-Agent header sent with Gemini SDK requests. */
 export const GEMINI_USER_AGENT = 'aistudio-build';
+
+/** Production Content-Security-Policy allowing only self plus Google Fonts (no unsafe-eval). */
+export const PRODUCTION_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+/** Strict-Transport-Security header sent in production. */
+export const HSTS_HEADER_VALUE = 'max-age=31536000; includeSubDomains';
+
+/** X-Frame-Options header sent in production to block clickjacking. */
+export const X_FRAME_OPTIONS_VALUE = 'DENY';
+
+/** Cross-Origin-Opener-Policy header sent in production to isolate browsing context. */
+export const COOP_HEADER_VALUE = 'same-origin';
 
 /** Base prefix for all server JSON endpoints. */
 export const API_PREFIX = '/api';

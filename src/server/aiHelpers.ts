@@ -127,6 +127,8 @@ export async function generateWithModelFallback<T>(
           msg.includes('502') ||
           msg.includes('504') ||
           msg.includes('INTERNAL') ||
+          msg.includes('timed out') ||
+          msg.includes('TIMEOUT') ||
           msg.includes('fetch failed') ||
           msg.includes('Empty response');
 
@@ -225,6 +227,13 @@ export function formatFriendlyError(err: unknown): { status: number; message: st
       status: 429,
       message:
         'Summit is busy right now due to high demand. Please wait a few seconds and click Try again.',
+    };
+  }
+  if (raw.includes('timed out') || raw.includes('TIMEOUT') || raw.includes('504')) {
+    return {
+      status: 504,
+      message:
+        'Summit took too long to hear back from the AI service. Please click Try again in a moment.',
     };
   }
   return {

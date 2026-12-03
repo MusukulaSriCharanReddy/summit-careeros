@@ -1,10 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, UserCheck } from 'lucide-react';
 import { SAMPLE_STUDENT_PROFILE, STAGES } from '../data/catalog.ts';
-import type { RiasecAnswer, RiasecKey, StageId, UserProfile } from '../types/career.ts';
+import type {
+  AcademicMarks,
+  RiasecAnswer,
+  RiasecKey,
+  StageId,
+  UserProfile,
+} from '../types/career.ts';
 import { MountainPeakLogo } from './Header.tsx';
 import { InterestStrengthSection } from './InterestStrengthSection.tsx';
 import { RiasecCheckSection } from './RiasecCheckSection.tsx';
+import { SubjectMarksSection } from './SubjectMarksSection.tsx';
 
 /** Props for Screen 1 student onboarding form. */
 export interface OnboardingScreenProps {
@@ -12,16 +19,50 @@ export interface OnboardingScreenProps {
   onSubmit: (profile: UserProfile) => void;
 }
 
-/** Screen 1: Single-card onboarding form with sample student prefill and RIASEC interest check. */
+/** Screen 1: Single-card onboarding form with sample student prefill, subject marks, and RIASEC check. */
 export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenProps) {
   const [profile, setProfile] = useState<UserProfile>(initialProfile);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [interestsError, setInterestsError] = useState<string | null>(null);
+  const [marksError, setMarksError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [sampleLoaded, setSampleLoaded] = useState(false);
+  const [marksResetKey, setMarksResetKey] = useState(0);
 
   const selectedStageObj = STAGES.find((s) => s.id === profile.stage) ?? STAGES[0];
 
   const handleUpdate = (patch: Partial<UserProfile>) => {
     setProfile((prev) => ({ ...prev, ...patch }));
+    if (patch.name !== undefined && patch.name.trim()) {
+      setNameError(null);
+    }
+    if (patch.interests !== undefined && patch.interests.length > 0) {
+      setInterestsError(null);
+    }
+  };
+
+  const handleStageSelect = (nextStage: StageId) => {
+    if (nextStage === profile.stage) return;
+    setProfile((prev) => {
+      const { marks: _dropped, ...rest } = prev;
+      return { ...rest, stage: nextStage };
+    });
+    setMarksError(null);
+    setMarksResetKey((k) => k + 1);
+  };
+
+  const handleMarksChange = (marks: AcademicMarks | undefined, error: string | null) => {
+    setProfile((prev) => {
+      if (!marks) {
+        const { marks: _dropped, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, marks };
+    });
+    setMarksError(error);
+    if (!error && validationError && validationError.includes('mark')) {
+      setValidationError(null);
+    }
   };
 
   const handleLoadSample = () => {
@@ -30,9 +71,19 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
       interests: [...SAMPLE_STUDENT_PROFILE.interests],
       strengths: [...SAMPLE_STUDENT_PROFILE.strengths],
       riasec: { ...SAMPLE_STUDENT_PROFILE.riasec },
+      marks: SAMPLE_STUDENT_PROFILE.marks
+        ? {
+            ...SAMPLE_STUDENT_PROFILE.marks,
+            subjects: SAMPLE_STUDENT_PROFILE.marks.subjects.map((s) => ({ ...s })),
+          }
+        : undefined,
     });
+    setNameError(null);
+    setInterestsError(null);
+    setMarksError(null);
     setValidationError(null);
     setSampleLoaded(true);
+    setMarksResetKey((k) => k + 1);
   };
 
   const handleRiasecChange = (key: RiasecKey, answer: RiasecAnswer) => {
@@ -44,18 +95,27 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!profile.name.trim()) {
-      setValidationError('Please enter your name so Summit can personalize your Career OS.');
+    const trimmedName = profile.name.trim();
+    const nextNameError = !trimmedName
+      ? 'Please enter your name so Summit can personalize your Career OS.'
+      : null;
+    const nextInterestsError =
+      profile.interests.length === 0
+        ? 'Pick at least one interest area that sounds curious to you.'
+        : null;
+
+    setNameError(nextNameError);
+    setInterestsError(nextInterestsError);
+
+    if (nextNameError || nextInterestsError || marksError) {
+      setValidationError(nextNameError ?? marksError ?? nextInterestsError);
       return;
     }
-    if (profile.interests.length === 0) {
-      setValidationError('Pick at least one interest area that sounds curious to you.');
-      return;
-    }
+
     setValidationError(null);
     onSubmit({
       ...profile,
-      name: profile.name.trim(),
+      name: trimmedName,
       details: profile.details.trim(),
       location: profile.location.trim(),
       subjectsHobbies: profile.subjectsHobbies.trim(),
@@ -101,6 +161,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
       )}
 
       <form
+        noValidate
         onSubmit={handleFormSubmit}
         className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-6 sm:p-10 space-y-10"
       >
@@ -115,16 +176,29 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="space-y-1.5">
               <label htmlFor="student-name" className="block text-sm font-medium text-slate-700">
-                Your name <span className="text-sky-600">*</span>
+                Your name <span className="text-sky-600" aria-hidden="true">*</span>
               </label>
               <input
                 id="student-name"
                 type="text"
+                required
+                aria-required="true"
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? 'student-name-error' : undefined}
                 value={profile.name}
                 onChange={(e) => handleUpdate({ name: e.target.value })}
                 placeholder="e.g., Ravi, Ananya, Kabir"
-                className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
+                className={`w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border rounded-xl focus:outline-none focus:ring-2 transition-colors ${
+                  nameError
+                    ? 'border-rose-400 focus:ring-rose-500/30 focus:border-rose-500'
+                    : 'border-slate-200 focus:ring-sky-500/30 focus:border-sky-500'
+                }`}
               />
+              {nameError && (
+                <p id="student-name-error" role="alert" className="text-xs text-rose-700">
+                  {nameError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -147,7 +221,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
 
           <div className="space-y-2">
             <span id="stage-group-label" className="block text-sm font-medium text-slate-700">
-              Current stage <span className="text-sky-600">*</span>
+              Current stage <span className="text-sky-600" aria-hidden="true">*</span>
             </span>
             <div role="group" aria-labelledby="stage-group-label" className="flex flex-wrap gap-2">
               {STAGES.map((stage) => {
@@ -157,7 +231,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
                     key={stage.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => handleUpdate({ stage: stage.id as StageId })}
+                    onClick={() => handleStageSelect(stage.id)}
                     className={`px-3.5 py-2 text-sm font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                       active
                         ? 'bg-sky-600 text-white border-sky-600'
@@ -184,11 +258,22 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
               className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
             />
           </div>
+
+          <SubjectMarksSection
+            key={`${profile.stage}-${marksResetKey}`}
+            stage={profile.stage}
+            initialMarks={profile.marks}
+            onMarksChange={handleMarksChange}
+          />
         </section>
 
         <hr className="border-slate-100" />
 
-        <InterestStrengthSection profile={profile} onUpdate={handleUpdate} />
+        <InterestStrengthSection
+          profile={profile}
+          onUpdate={handleUpdate}
+          interestsError={interestsError}
+        />
 
         <hr className="border-slate-100" />
 
@@ -196,6 +281,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
 
         {validationError && (
           <div
+            id="onboarding-validation-error"
             role="alert"
             className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900"
           >

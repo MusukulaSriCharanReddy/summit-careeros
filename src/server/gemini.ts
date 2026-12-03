@@ -1,8 +1,32 @@
 import { GoogleGenAI, type Schema } from '@google/genai';
 import { generateWithModelFallback } from './aiHelpers.ts';
-import { GEMINI_USER_AGENT, getGeminiApiKey } from './config.ts';
+import { GEMINI_TIMEOUT_MS, GEMINI_USER_AGENT, getGeminiApiKey } from './config.ts';
 import { logger } from './logger.ts';
 import { SYSTEM_RULES } from './prompts.ts';
+
+/**
+ * Rejects a promise if it does not settle within timeoutMs, always clearing its timer.
+ */
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string
+): Promise<T> {
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(`Gemini request timed out after ${timeoutMs}ms (${label})`));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  }
+}
 
 /** Creates a server-only Gemini SDK client using GEMINI_API_KEY from process.env. */
 export function getAIClient(): GoogleGenAI {
@@ -20,26 +44,31 @@ export function getAIClient(): GoogleGenAI {
   });
 }
 
-/** Runs a structured-JSON Gemini call with retry and sequential model fallback. */
+/** Runs a structured-JSON Gemini call with timeout, retry, and sequential model fallback. */
 export async function generateStructuredJson<T>(
   label: string,
   contents: string,
-  responseSchema: Schema
+  responseSchema: Schema,
+  timeoutMs = GEMINI_TIMEOUT_MS
 ): Promise<T> {
   const ai = getAIClient();
   const { data } = await generateWithModelFallback<T>({
     label,
     logger,
     callModel: async (model) => {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: SYSTEM_RULES,
-          responseMimeType: 'application/json',
-          responseSchema,
-        },
-      });
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: SYSTEM_RULES,
+            responseMimeType: 'application/json',
+            responseSchema,
+          },
+        }),
+        timeoutMs,
+        `${label}:${model}`
+      );
       return response.text ?? '';
     },
   });

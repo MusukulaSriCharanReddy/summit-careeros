@@ -136,6 +136,16 @@ export const SAMPLE_STUDENT_PROFILE: UserProfile = {
     enterprising: 'No',
     conventional: 'Somewhat',
   },
+  marks: {
+    subjects: [
+      { subject: 'Maths', score: 92 },
+      { subject: 'Physical Science', score: 88 },
+      { subject: 'Biological Science', score: 70 },
+      { subject: 'Social Studies', score: 80 },
+      { subject: 'English', score: 85 },
+      { subject: 'Telugu', score: 78 },
+    ],
+  },
 };
 
 /** Empty initial student profile used when starting onboarding from scratch. */

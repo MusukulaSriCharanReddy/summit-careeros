@@ -5,6 +5,7 @@ import {
   PIPELINE_STEP_DELAYS_MS,
 } from '../lib/constants.ts';
 import { postJson } from '../lib/http.ts';
+import { scrollToTop } from '../lib/scroll.ts';
 import type {
   AgentStatus,
   CareerPlan,
@@ -57,7 +58,7 @@ export function useCareerPlan({ onStart, onComplete, onReadyToShow }: UseCareerP
       clearTimers();
       setPipelineError(null);
       onStart();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToTop();
 
       if (!reuseStrategist) {
         cachedStrategistRef.current = null;
@@ -128,7 +129,7 @@ export function useCareerPlan({ onStart, onComplete, onReadyToShow }: UseCareerP
 
         const tDone = window.setTimeout(() => {
           onReadyToShow();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          scrollToTop();
         }, PIPELINE_STEP_DELAYS_MS.completeTransition);
         timersRef.current.push(tDone);
       } catch (err) {

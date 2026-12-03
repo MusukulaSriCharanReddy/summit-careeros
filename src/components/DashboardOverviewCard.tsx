@@ -1,4 +1,5 @@
 import { getStageLabel } from '../data/catalog.ts';
+import { formatMarksCompact } from '../lib/marks.ts';
 import type { PlanProgressSummary } from '../lib/progress.ts';
 import type { ScoutCoachResult, StrategistResult, UserProfile } from '../types/career.ts';
 
@@ -18,6 +19,7 @@ export function DashboardOverviewCard({
   progress,
 }: DashboardOverviewCardProps) {
   const { completedCount, totalCount, progressPct } = progress;
+  const compactMarks = formatMarksCompact(profile.marks);
 
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-6 sm:p-8 space-y-6 print-break-avoid">
@@ -40,6 +42,12 @@ export function DashboardOverviewCard({
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">{profile.hoursPerWeek} hrs/week</span>
           </div>
+
+          {compactMarks && (
+            <p className="text-xs font-mono tabular-nums text-slate-500 leading-relaxed">
+              {compactMarks}
+            </p>
+          )}
 
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
             {profile.name}’s path → <span className="text-sky-700">{strategist.chosen_career}</span>

@@ -32,6 +32,8 @@ export function OpportunityMatcherCard({ profile, strategist }: OpportunityMatch
           rows={5}
           value={opportunityText}
           onChange={(e) => setOpportunityText(e.target.value)}
+          aria-invalid={Boolean(matchError)}
+          aria-describedby={matchError ? 'opportunity-match-error' : undefined}
           placeholder="Paste the opportunity description, requirements, or problem statement here..."
           className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors resize-y"
         />
@@ -54,6 +56,7 @@ export function OpportunityMatcherCard({ profile, strategist }: OpportunityMatch
 
       {matchError && (
         <div
+          id="opportunity-match-error"
           role="alert"
           className="p-4 rounded-xl bg-rose-50/80 border border-rose-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >

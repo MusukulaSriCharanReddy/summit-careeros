@@ -8,6 +8,22 @@ export type RiasecKey =
 /** Possible responses for each Quick Interest Check statement. */
 export type RiasecAnswer = 'No' | 'Somewhat' | 'Love it';
 
+/** Supported Intermediate (11–12) stream templates for subject-wise marks. */
+export type InterStreamId = 'mpc' | 'bipc' | 'cec' | 'mec' | 'hec';
+
+/** Single subject mark entry on a 0–100 scale. */
+export interface SubjectMark {
+  subject: string;
+  score: number;
+}
+
+/** Optional stage-adaptive academic marks captured during onboarding. */
+export interface AcademicMarks {
+  stream?: InterStreamId;
+  cgpa?: number;
+  subjects: SubjectMark[];
+}
+
 /** Student onboarding profile captured in Screen 1. */
 export interface UserProfile {
   name: string;
@@ -21,6 +37,7 @@ export interface UserProfile {
   dreamGoal: string;
   hoursPerWeek: string;
   riasec: Record<RiasecKey, RiasecAnswer>;
+  marks?: AcademicMarks;
 }
 
 /** Single career recommendation returned by the Career Strategist agent. */

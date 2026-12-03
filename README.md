@@ -20,11 +20,11 @@ Summit guides a student from a quick 2-minute onboarding profile (including a 6-
 
 ### 5-Agent Pipeline
 
-1. **Profile Analyst** — Evaluates stage, interests, strengths, available hours, and RIASEC responses.
-2. **Career Strategist** — Recommends 3 realistic Indian career paths, clear stream/next-step advice, a 4-phase roadmap, skills, a 7-day plan, and 3 projects.
+1. **Profile Analyst** — Evaluates stage, optional subject-wise marks (Class 10, Intermediate streams, or College CGPA + core subjects), interests, strengths, available hours, and RIASEC responses.
+2. **Career Strategist** — Recommends 3 realistic Indian career paths, compares subject strengths/weaknesses for stream and next-step advice, and generates a 4-phase roadmap, skills, a 7-day plan, and 3 projects.
 3. **Opportunity Scout** — Matches stage-appropriate hackathons, competitions, scholarships, internships, and portals from a verified directory.
 4. **Identity Coach** — Drafts an honest headline, About bio, starter resume bullets, portfolio structure, and interview Q&As.
-5. **Weekly Planner** — Scores current readiness and builds a focused 5-task weekly action plan.
+5. **Weekly Planner** — Scores current readiness (factoring in subject marks when provided) and builds a focused 5-task weekly action plan.
 
 ### 8-Tab Career OS Dashboard
 
@@ -51,9 +51,9 @@ Summit guides a student from a quick 2-minute onboarding profile (including a 6-
 
 ## Demo Walkthrough (Sample Student: Ravi)
 
-1. Open the app and click **"Try the Class 10 sample student"** to auto-fill **Ravi** (Class 10, SSC 82%, Hyderabad, Telangana; interests in Technology & Coding + Science & Research; strengths in Logical thinking + Curiosity; enjoys maths, computers, and mobile games; 10 hrs/week).
+1. Open the app and click **"Try the Class 10 sample student"** to auto-fill **Ravi** (Class 10, SSC 82%, Hyderabad, Telangana; subject marks: Maths 92, Physical Science 88, Biological Science 70, Social Studies 80, English 85, Telugu 78; interests in Technology & Coding + Science & Research; 10 hrs/week).
 2. Click **"Build my Career OS →"** and watch the 5-agent pipeline run live.
-3. Review the top overview card for Ravi’s chosen path, highlighted **Most important next step** (stream advice), Readiness score, and live Progress bar.
+3. Review the top overview card for Ravi’s compact subject marks line, chosen path, highlighted **Most important next step** (stream advice comparing Maths/Physical Science vs Biological Science), Readiness score, and live Progress bar.
 4. Explore all 8 tabs: tick off goals in **Roadmap** and **Learn & Upskill**, click **+ Track** in **Opportunities**, test **Match me to an opportunity** in **Internships & Jobs**, and try a quick prompt or **Start mock interview** in **AI Career Agent**.
 5. Click **Save as PDF** in the header to export the complete plan.
 
@@ -142,21 +142,22 @@ npm run check          # Run typecheck + lint + test together
 
 Test coverage includes:
 
-- **Express Server Integration (`tests/server.test.ts`):** Starts `createApp()` on a random port with mocked Gemini and verifies `/api/health`, `400` validation errors, sanitized `200` responses, `404` JSON on unknown `/api` routes (never HTML), malformed JSON handling, and security headers.
+- **Subject-Wise Marks & Prompt Hardening (`tests/marks.test.ts`):** Verifies client and server bounds validation (0–100 marks, 0–10 CGPA, up to 4 college core subjects), Ravi's sample marks, compact formatting, subject-comparison prompt integration (with safe fallback when omitted), and prompt-injection delimiter sanitization.
+- **Express Server Integration (`tests/server.test.ts`):** Starts `createApp()` on a random port with mocked Gemini and verifies `/api/health`, `400` validation errors, sanitized `200` responses, `404` JSON on unknown `/api` routes (never HTML), malformed JSON handling, production security headers (`CSP`, `HSTS`, `X-Frame-Options`, `COOP`), and `trust proxy` per-IP rate limiting.
 - **Catalog Validation (`tests/catalog.test.ts`):** Verifies all 26 opportunities and 20 resources use `https://` URLs with unique IDs, unknown/invented IDs are dropped, duplicates are removed, and scores stay within valid bounds.
 - **Safe JSON Parsing & Model Fallback (`tests/aiHelpers.test.ts`):** Verifies markdown fence stripping, malformed JSON handling, single 1.5s retry + sequential fallback (`gemini-3.5-flash-lite` → `gemini-3.5-flash` → `gemini-3.1-flash-lite`) on `429`/`503`/`RESOURCE_EXHAUSTED`/`UNAVAILABLE`, immediate fallback on `404`, and API key redaction in logs.
 - **Server Validation & Rate Limiting (`tests/validation.test.ts`):** Verifies strict request body validation, field size limits, and per-IP rate limiting across all `/api/career/*` endpoints.
 - **Shared Library Helpers (`tests/lib.test.ts`):** Verifies deadline countdown formatting (`dates.ts`), overall plan progress calculation (`progress.ts`), safe URL validation (`urls.ts`), and JSON/HTML-safe HTTP parsing (`http.ts`).
 - **Browser Persistence & State Hook (`tests/storage.test.ts`, `tests/usePersistentState.test.tsx`):** Verifies `localStorage` save/load/clear flows, safe recovery from corrupted JSON, and full `usePersistentState` hook synchronization.
-- **React Components (`tests/components.test.tsx`):** Verifies the Onboarding sample student button populates Ravi's profile, Dashboard tabs navigate with keyboard arrow/Home/End keys, and `CopyButton` copies text and displays the Copied state.
+- **React Components (`tests/components.test.tsx`):** Verifies the Onboarding sample student button populates Ravi's profile and 6 subject marks, stage-adaptive marks switch cleanly, form errors bind `aria-invalid`/`aria-describedby`, Dashboard displays compact marks and navigates tabs with keyboard arrow/Home/End keys, and `CopyButton` copies text and displays the Copied state.
 
 ---
 
 ## Quality, Security & Accessibility
 
-- **Security:** `GEMINI_API_KEY` stays strictly in server-side `process.env` and is never logged or sent to the browser. All `/api/career/*` endpoints validate and size-limit request bodies (`256kb` JSON cap, clear `400` JSON errors), enforce a per-IP rate limit, set safe security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), and validate URLs before rendering links.
+- **Security:** `GEMINI_API_KEY` stays strictly in server-side `process.env` and is never logged or sent to the browser. All `/api/career/*` endpoints validate and size-limit request bodies (`256kb` JSON cap, clear `400` JSON errors), sanitize and delimit user text in prompts against injection, enforce a 30s Gemini timeout, enable `trust proxy` per-IP rate limiting, disable `x-powered-by`, and send strict production security headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
 - **Efficiency & Reliability:** In-flight request guards prevent accidental duplicate Gemini calls, all API routes always return JSON (never falling through to `index.html`), and the fallback chain ensures uninterrupted responses on free-tier keys.
-- **Accessibility:** Includes a skip-to-content link, labeled form controls, `aria-label` on icon-only buttons, `aria-live="polite"` status regions for the 5-agent pipeline and chat responses, visible keyboard focus rings (including custom checkboxes), clean heading order, and WAI-ARIA `role="tablist"` / `role="tab"` / `role="tabpanel"` navigation with arrow, Home, and End keys.
+- **Accessibility:** Includes `<html lang="en">`, a skip-to-content link, `prefers-reduced-motion` support for CSS and scroll behavior, labeled form controls with `aria-invalid` and `aria-describedby` error links, `aria-label` on icon-only buttons, `aria-live="polite"` status regions for the 5-agent pipeline and chat responses, visible keyboard focus rings, clean heading order, and WAI-ARIA `role="tablist"` / `role="tab"` / `role="tabpanel"` navigation with arrow, Home, and End keys.
 
 ---
 

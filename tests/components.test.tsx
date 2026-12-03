@@ -102,8 +102,8 @@ function DashboardHarness() {
   );
 }
 
-describe('OnboardingScreen sample student flow', () => {
-  it('fills Ravi profile fields when clicking Try the Class 10 sample student', () => {
+describe('OnboardingScreen sample student & subject-wise marks flow', () => {
+  it('fills Ravi profile fields and exact Class 10 subject marks when clicking sample student', () => {
     render(<OnboardingScreen initialProfile={DEFAULT_PROFILE} onSubmit={() => {}} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Try the Class 10 sample student/i }));
@@ -114,6 +114,13 @@ describe('OnboardingScreen sample student flow', () => {
     expect(screen.getByLabelText(/Favourite subjects or hobbies/i)).toHaveValue(
       'Maths, computers, mobile games'
     );
+    expect(screen.getByLabelText('Maths')).toHaveValue(92);
+    expect(screen.getByLabelText('Physical Science')).toHaveValue(88);
+    expect(screen.getByLabelText('Biological Science')).toHaveValue(70);
+    expect(screen.getByLabelText('Social Studies')).toHaveValue(80);
+    expect(screen.getByLabelText('English')).toHaveValue(85);
+    expect(screen.getByLabelText('Telugu')).toHaveValue(78);
+
     expect(screen.getByRole('button', { name: 'Technology & Coding' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -132,9 +139,50 @@ describe('OnboardingScreen sample student flow', () => {
     );
     expect(screen.getByText(/Loaded sample profile:/i)).toBeInTheDocument();
   });
+
+  it('adapts subject-wise marks inputs across Intermediate streams and College CGPA', () => {
+    render(<OnboardingScreen initialProfile={DEFAULT_PROFILE} onSubmit={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Intermediate (11–12)' }));
+    expect(screen.getByLabelText('Physics')).toBeInTheDocument();
+    expect(screen.getByLabelText('Chemistry')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'BiPC' }));
+    expect(screen.getByLabelText('Biology')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'College UG' }));
+    expect(screen.getByLabelText(/CGPA \(0–10\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Core subject 1 name')).toBeInTheDocument();
+  });
+
+  it('links invalid name and out-of-range marks with aria-invalid and aria-describedby', () => {
+    const onSubmit = vi.fn();
+    render(<OnboardingScreen initialProfile={DEFAULT_PROFILE} onSubmit={onSubmit} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Build my Career OS/i }));
+
+    const nameInput = screen.getByLabelText(/Your name/i);
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(nameInput).toHaveAttribute('aria-describedby', 'student-name-error');
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    const mathsInput = screen.getByLabelText('Maths');
+    fireEvent.change(mathsInput, { target: { value: '105' } });
+    expect(mathsInput).toHaveAttribute('aria-invalid', 'true');
+    expect(mathsInput).toHaveAttribute('aria-describedby', 'mark-maths-error');
+  });
 });
 
-describe('DashboardScreen keyboard tab navigation', () => {
+describe('DashboardScreen keyboard tab navigation & marks display', () => {
+  it('displays compact subject-wise marks in the dashboard overview top card', () => {
+    render(<DashboardHarness />);
+    expect(
+      screen.getByText(
+        'Maths 92 · Physical Science 88 · Biological Science 70 · Social Studies 80 · English 85 · Telugu 78'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('switches tabs with ArrowDown, ArrowRight, ArrowUp, Home, and End keys', () => {
     render(<DashboardHarness />);
 

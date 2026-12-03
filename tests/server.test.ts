@@ -125,4 +125,87 @@ describe('Express API server integration', () => {
     const data = (await res.json()) as { error: string };
     expect(data.error).toContain('Invalid API request');
   });
+
+  it('omits CSP and X-Frame-Options in non-production mode for iframe preview', async () => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    expect(res.headers.get('content-security-policy')).toBeNull();
+    expect(res.headers.get('x-frame-options')).toBeNull();
+  });
+});
+
+describe('Express production security headers and trust-proxy rate limiting', () => {
+  let prodServer: Server;
+  let prodUrl: string;
+
+  beforeAll(async () => {
+    const app = await createApp({
+      mountFrontend: false,
+      isProduction: true,
+      rateLimitMaxRequests: 2,
+    });
+    await new Promise<void>((resolve) => {
+      prodServer = app.listen(0, '127.0.0.1', () => {
+        const address = prodServer.address() as AddressInfo;
+        prodUrl = `http://127.0.0.1:${address.port}`;
+        resolve();
+      });
+    });
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) => {
+      prodServer.close((err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+  });
+
+  it('sets strict production CSP (no unsafe-eval), HSTS, X-Frame-Options, and COOP', async () => {
+    const res = await fetch(`${prodUrl}/api/health`);
+    expect(res.status).toBe(200);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain('unsafe-eval');
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=31536000');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(res.headers.get('x-powered-by')).toBeNull();
+  });
+
+  it('enforces per-IP rate limiting using X-Forwarded-For with trust proxy enabled', async () => {
+    const postPayload = () =>
+      JSON.stringify({ profile: SAMPLE_STUDENT_PROFILE });
+
+    const r1 = await fetch(`${prodUrl}/api/career/strategist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+      body: postPayload(),
+    });
+    expect(r1.status).toBe(200);
+
+    const r2 = await fetch(`${prodUrl}/api/career/strategist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+      body: postPayload(),
+    });
+    expect(r2.status).toBe(200);
+
+    const r3Blocked = await fetch(`${prodUrl}/api/career/strategist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+      body: postPayload(),
+    });
+    expect(r3Blocked.status).toBe(429);
+    expect(Number(r3Blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+
+    // Different client IP via X-Forwarded-For is unaffected
+    const rOtherIp = await fetch(`${prodUrl}/api/career/strategist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '198.51.100.42' },
+      body: postPayload(),
+    });
+    expect(rOtherIp.status).toBe(200);
+  });
 });

@@ -6,6 +6,7 @@ import type {
   StrategistResult,
   UserProfile,
 } from '../../types/career.ts';
+import { validateAcademicMarksPayload } from './marksValidation.ts';
 import {
   isRecord,
   readBoundedString,
@@ -82,21 +83,30 @@ export function validateProfilePayload(raw: unknown): ValidationResult<UserProfi
     }
   }
 
+  const stage = raw.stage as StageId;
+  const marksRes = validateAcademicMarksPayload(raw.marks, stage);
+  if (!marksRes.ok) return marksRes;
+
+  const validatedProfile: UserProfile = {
+    name: nameRes.value,
+    stage,
+    details: detailsRes.value,
+    location: locationRes.value,
+    interests: interestsRes.value,
+    strengths: strengthsRes.value,
+    subjectsHobbies: hobbiesRes.value,
+    existingSkills: skillsRes.value,
+    dreamGoal: goalRes.value,
+    hoursPerWeek: hours,
+    riasec: riasecObj,
+  };
+  if (marksRes.value) {
+    validatedProfile.marks = marksRes.value;
+  }
+
   return {
     ok: true,
-    value: {
-      name: nameRes.value,
-      stage: raw.stage as StageId,
-      details: detailsRes.value,
-      location: locationRes.value,
-      interests: interestsRes.value,
-      strengths: strengthsRes.value,
-      subjectsHobbies: hobbiesRes.value,
-      existingSkills: skillsRes.value,
-      dreamGoal: goalRes.value,
-      hoursPerWeek: hours,
-      riasec: riasecObj,
-    },
+    value: validatedProfile,
   };
 }
 

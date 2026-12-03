@@ -183,6 +183,7 @@ export function AgentTab({
 
         {chatError && (
           <div
+            id="career-agent-chat-error"
             role="alert"
             className="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
           >
@@ -207,6 +208,8 @@ export function AgentTab({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            aria-invalid={Boolean(chatError)}
+            aria-describedby={chatError ? 'career-agent-chat-error' : undefined}
             placeholder={
               mockMode
                 ? 'Type your interview answer here...'
