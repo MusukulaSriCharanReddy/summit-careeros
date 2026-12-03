@@ -21,11 +21,18 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '../..');
 
+/** Optional configuration passed to createApp(). */
+export interface CreateAppOptions {
+  /** Mounts Vite dev middleware or static dist assets when true (default: true). */
+  mountFrontend?: boolean;
+}
+
 /**
  * Configures and returns the Express application with security headers, JSON size limits,
  * per-IP rate limiting, all /api routes, JSON fallback error handlers, and Vite/static SPA serving.
  */
-export async function createApp(): Promise<Express> {
+export async function createApp(options: CreateAppOptions = {}): Promise<Express> {
+  const { mountFrontend = true } = options;
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -88,19 +95,21 @@ export async function createApp(): Promise<Express> {
     });
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(PROJECT_ROOT, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+  if (mountFrontend) {
+    if (process.env.NODE_ENV !== 'production') {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.resolve(PROJECT_ROOT, 'dist');
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
   }
 
   return app;

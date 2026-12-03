@@ -10,6 +10,7 @@ interface State {
   hasError: boolean;
 }
 
+/** Top-level React error boundary providing calm recovery and profile-reset actions. */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false };
 

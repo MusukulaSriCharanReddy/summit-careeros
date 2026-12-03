@@ -1,11 +1,13 @@
 import { Printer, RotateCcw } from 'lucide-react';
 
-interface HeaderProps {
+/** Props for the sticky top application Header bar. */
+export interface HeaderProps {
   hasPlan: boolean;
   onNewProfile: () => void;
   onSavePdf: () => void;
 }
 
+/** Minimal alpine mountain-peak SVG brand mark for Summit. */
 export function MountainPeakLogo({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg
@@ -35,6 +37,7 @@ export function MountainPeakLogo({ className = 'w-6 h-6' }: { className?: string
   );
 }
 
+/** Top navigation bar displaying the Summit wordmark, New profile button, and Save as PDF button. */
 export function Header({ hasPlan, onNewProfile, onSavePdf }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-slate-200/80 no-print">

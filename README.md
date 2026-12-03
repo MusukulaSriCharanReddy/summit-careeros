@@ -1,5 +1,7 @@
 # Summit — AI-Powered Career OS
 
+[![CI](../../actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+
 **From career confusion to career clarity.**
 
 Built for **PromptWars x InTheLoop 2026 (ACE Engineering College)** in Google AI Studio with Gemini, and deployed on **Google Cloud Run**.
@@ -97,16 +99,18 @@ npm run dev
 ## Project Structure
 
 ```text
+.github/workflows/ci.yml      # GitHub Actions CI (typecheck, lint, test, build)
 server.ts                     # Concise Express server entry point
+vitest.config.ts              # Vitest node/jsdom projects & v8 coverage config
 src/
   server/
     app.ts                    # Express middleware, headers, rate limit, SPA serving
     config.ts                 # Environment & server constants (models, limits, routes)
     gemini.ts                 # Server-only @google/genai client & fallback runner
     prompts.ts                # System instructions & prompt builders
-    schemas.ts                # Gemini structured JSON responseSchemas
+    schemas/                  # Split Gemini structured JSON responseSchemas
+    validation/               # Split request payload validators & bounds checks
     aiHelpers.ts              # Safe JSON parser, model fallback, catalog sanitizers
-    validation.ts             # Request payload validation & bounds enforcement
     rateLimit.ts              # Per-IP fixed-window rate limiter
     errors.ts                 # Unified ApiError class & status mapper
     logger.ts                 # Structured server logger with secret redaction
@@ -116,31 +120,34 @@ src/
     tabs/                     # One file per dashboard tab (DiscoverTab ... AgentTab)
   hooks/                      # Custom hooks (usePersistentState, useCareerPlan, useChat, useOpportunityMatch)
   lib/                        # Pure helpers (storage, http, dates, urls, progress, constants)
-  data/catalog.ts             # Verified directory of 26 opportunities & 20 learning resources
+  data/                       # Split onboarding options & verified 26-opportunity / 20-resource directories
   types/career.ts             # Shared TypeScript domain interfaces
-tests/                        # Vitest unit & React Testing Library component tests
+tests/                        # Vitest unit, integration, hook, & React Testing Library component tests
 ```
 
 ---
 
 ## Testing & Quality Scripts
 
-Summit uses **Vitest**, **React Testing Library**, **TypeScript (`strict: true`)**, **ESLint** (`typescript-eslint`, `react-hooks`, `jsx-a11y`), and **Prettier**:
+Summit uses **Vitest** (`@vitest/coverage-v8`), **React Testing Library**, **TypeScript (`strict: true`)**, **ESLint** (`typescript-eslint`, `react-hooks`, `jsx-a11y`), and **Prettier**:
 
 ```bash
-npm run typecheck   # Strict TypeScript check (tsc --noEmit)
-npm run lint        # ESLint flat config with hooks & accessibility rules
-npm run format      # Format codebase with Prettier
-npm test            # Run all Vitest unit & React component tests
-npm run check       # Run typecheck + lint + test together
+npm run typecheck      # Strict TypeScript check (tsc --noEmit)
+npm run lint           # ESLint flat config with hooks & accessibility rules
+npm run format         # Format codebase with Prettier
+npm test               # Run all Vitest unit, integration, hook, & component tests
+npm run test:coverage  # Run tests with V8 coverage report (text + lcov)
+npm run check          # Run typecheck + lint + test together
 ```
 
 Test coverage includes:
 
+- **Express Server Integration (`tests/server.test.ts`):** Starts `createApp()` on a random port with mocked Gemini and verifies `/api/health`, `400` validation errors, sanitized `200` responses, `404` JSON on unknown `/api` routes (never HTML), malformed JSON handling, and security headers.
 - **Catalog Validation (`tests/catalog.test.ts`):** Verifies all 26 opportunities and 20 resources use `https://` URLs with unique IDs, unknown/invented IDs are dropped, duplicates are removed, and scores stay within valid bounds.
 - **Safe JSON Parsing & Model Fallback (`tests/aiHelpers.test.ts`):** Verifies markdown fence stripping, malformed JSON handling, single 1.5s retry + sequential fallback (`gemini-3.5-flash-lite` → `gemini-3.5-flash` → `gemini-3.1-flash-lite`) on `429`/`503`/`RESOURCE_EXHAUSTED`/`UNAVAILABLE`, immediate fallback on `404`, and API key redaction in logs.
 - **Server Validation & Rate Limiting (`tests/validation.test.ts`):** Verifies strict request body validation, field size limits, and per-IP rate limiting across all `/api/career/*` endpoints.
-- **Browser Persistence (`tests/storage.test.ts`):** Verifies `localStorage` save/load/clear flows and safe recovery from corrupted JSON.
+- **Shared Library Helpers (`tests/lib.test.ts`):** Verifies deadline countdown formatting (`dates.ts`), overall plan progress calculation (`progress.ts`), safe URL validation (`urls.ts`), and JSON/HTML-safe HTTP parsing (`http.ts`).
+- **Browser Persistence & State Hook (`tests/storage.test.ts`, `tests/usePersistentState.test.tsx`):** Verifies `localStorage` save/load/clear flows, safe recovery from corrupted JSON, and full `usePersistentState` hook synchronization.
 - **React Components (`tests/components.test.tsx`):** Verifies the Onboarding sample student button populates Ravi's profile, Dashboard tabs navigate with keyboard arrow/Home/End keys, and `CopyButton` copies text and displays the Copied state.
 
 ---
@@ -159,6 +166,14 @@ Test coverage includes:
 - **Voice Coaching & Mock Interviews:** Real-time spoken mock interviews and voice-assisted career Q&A.
 - **User Accounts & Cloud Sync:** Sign-in to sync roadmaps, progress, and tracked applications across phone and laptop.
 - **Smart Deadline Reminders:** Email and WhatsApp/push notifications before tracked scholarship, exam, and hackathon deadlines.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
+Copyright (c) 2026 Musukula Sri Charan Reddy.
 
 ---
 

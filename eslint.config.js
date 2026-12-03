@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**'],
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['server.ts', 'src/server/**/*.ts', 'vite.config.ts'],
+    files: ['server.ts', 'src/server/**/*.ts', 'vite.config.ts', 'vitest.config.ts'],
     languageOptions: {
       globals: globals.node,
     },

@@ -1,9 +1,11 @@
+/** Outcome of checking a single IP address against the rate limiter. */
 export interface RateLimitDecision {
   allowed: boolean;
   remaining: number;
   retryAfterSeconds: number;
 }
 
+/** Configuration options for createRateLimiter(). */
 export interface RateLimiterOptions {
   /** Window duration in milliseconds. */
   windowMs: number;
@@ -18,15 +20,15 @@ interface Bucket {
   resetAt: number;
 }
 
-/**
- * Creates a lightweight, memory-bounded per-IP fixed-window rate limiter.
- */
+const MAX_BUCKETS_BEFORE_PRUNE = 500;
+
+/** Creates a lightweight, memory-bounded per-IP fixed-window rate limiter. */
 export function createRateLimiter(options: RateLimiterOptions) {
   const { windowMs, maxRequests, now = () => Date.now() } = options;
   const buckets = new Map<string, Bucket>();
 
   function pruneExpired(currentTime: number): void {
-    if (buckets.size < 500) return;
+    if (buckets.size < MAX_BUCKETS_BEFORE_PRUNE) return;
     for (const [key, bucket] of buckets.entries()) {
       if (bucket.resetAt <= currentTime) {
         buckets.delete(key);
