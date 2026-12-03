@@ -1,15 +1,11 @@
 import { AlertCircle, CheckCircle2, Circle, Loader2, RefreshCw } from 'lucide-react';
-import type { AgentStatus } from '../types/career.ts';
+import type { PipelineAgent } from '../types/career.ts';
 import { MountainPeakLogo } from './Header.tsx';
 
-export interface PipelineAgent {
-  id: string;
-  name: string;
-  role: string;
-  status: AgentStatus;
-}
+export type { PipelineAgent };
 
-interface AgentPipelineScreenProps {
+/** Props for Screen 2 live 5-agent generation pipeline view. */
+export interface AgentPipelineScreenProps {
   studentName: string;
   agents: PipelineAgent[];
   errorMessage: string | null;
@@ -17,6 +13,7 @@ interface AgentPipelineScreenProps {
   onBackToOnboarding: () => void;
 }
 
+/** Screen 2: Displays live progress of the 5 specialist AI agents with accessible status announcements. */
 export function AgentPipelineScreen({
   studentName,
   agents,
@@ -34,8 +31,8 @@ export function AgentPipelineScreen({
           {errorMessage
             ? `Plan generation paused: ${errorMessage}`
             : activeAgent
-            ? `${activeAgent.name} is running. ${doneCount} of ${agents.length} agents complete.`
-            : `${doneCount} of ${agents.length} agents complete.`}
+              ? `${activeAgent.name} is running. ${doneCount} of ${agents.length} agents complete.`
+              : `${doneCount} of ${agents.length} agents complete.`}
         </div>
 
         <div className="space-y-2">
@@ -52,7 +49,8 @@ export function AgentPipelineScreen({
             Charting {studentName ? `${studentName}'s` : 'your'} path to clarity
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Five specialist agents are reviewing your profile, mapping realistic Indian career routes, checking verified portals, and planning your first week.
+            Five specialist agents are reviewing your profile, mapping realistic Indian career
+            routes, checking verified portals, and planning your first week.
           </p>
         </div>
 
@@ -66,10 +64,10 @@ export function AgentPipelineScreen({
               agent.status === 'done'
                 ? 'Done'
                 : agent.status === 'running'
-                ? 'Running'
-                : agent.status === 'error'
-                ? 'Paused'
-                : 'Waiting';
+                  ? 'Running'
+                  : agent.status === 'error'
+                    ? 'Paused'
+                    : 'Waiting';
 
             return (
               <li
@@ -109,10 +107,10 @@ export function AgentPipelineScreen({
                     agent.status === 'done'
                       ? 'text-emerald-700'
                       : agent.status === 'running'
-                      ? 'text-sky-700'
-                      : agent.status === 'error'
-                      ? 'text-rose-700'
-                      : 'text-slate-400'
+                        ? 'text-sky-700'
+                        : agent.status === 'error'
+                          ? 'text-rose-700'
+                          : 'text-slate-400'
                   }`}
                 >
                   {statusText}

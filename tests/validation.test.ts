@@ -41,7 +41,9 @@ describe('Server input validation', () => {
   });
 
   it('rejects missing name, invalid stage, or oversized profile fields', () => {
-    expect(validateStrategistRequest({ profile: { ...SAMPLE_STUDENT_PROFILE, name: '  ' } }).ok).toBe(false);
+    expect(
+      validateStrategistRequest({ profile: { ...SAMPLE_STUDENT_PROFILE, name: '  ' } }).ok
+    ).toBe(false);
     expect(
       validateStrategistRequest({
         profile: { ...SAMPLE_STUDENT_PROFILE, stage: 'mars_academy' },

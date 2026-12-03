@@ -17,6 +17,7 @@ Students in India after Class 10, Intermediate (11–12), or during college ofte
 Summit guides a student from a quick 2-minute onboarding profile (including a 6-item RIASEC interest check) through a **5-agent AI pipeline** into a calm, actionable **8-tab Career OS**.
 
 ### 5-Agent Pipeline
+
 1. **Profile Analyst** — Evaluates stage, interests, strengths, available hours, and RIASEC responses.
 2. **Career Strategist** — Recommends 3 realistic Indian career paths, clear stream/next-step advice, a 4-phase roadmap, skills, a 7-day plan, and 3 projects.
 3. **Opportunity Scout** — Matches stage-appropriate hackathons, competitions, scholarships, internships, and portals from a verified directory.
@@ -24,6 +25,7 @@ Summit guides a student from a quick 2-minute onboarding profile (including a 6-
 5. **Weekly Planner** — Scores current readiness and builds a focused 5-task weekly action plan.
 
 ### 8-Tab Career OS Dashboard
+
 1. **Discover** — 3 career cards with fit %, India entry routes, approximate LPA salary ranges, future outlook, and RIASEC summary.
 2. **Roadmap** — 4-phase interactive checklist timeline with milestones and alternative paths.
 3. **Learn & Upskill** — Current-vs-target skill gap bars, verified learning links, and a 7-day starter checklist.
@@ -82,29 +84,64 @@ npm run dev
 
 ## API Routes
 
-| Method | Route | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | Health check returning `{ "ok": true }`. |
-| `POST` | `/api/career/strategist` | Agent Call A (Profile Analyst + Career Strategist): returns summary, 3 careers, stream/next-step advice, 4-phase roadmap, alternatives, skills, 7-day plan, and 3 projects. |
-| `POST` | `/api/career/scout-coach` | Agent Call B (Opportunity Scout + Identity Coach + Weekly Planner): returns verified opportunity IDs, identity copy, 5 interview Q&As, readiness score, and 5 weekly tasks. |
-| `POST` | `/api/career/match` | Evaluates a pasted internship/job/hackathon description against the student profile and returns match score, verdict, skill gaps, tailored bullets, cover note, and prep plan. |
-| `POST` | `/api/career/chat` | Contextual AI Career Agent chat and mock interview endpoint aware of the student’s complete Career OS plan. |
+| Method | Route                     | Description                                                                                                                                                                    |
+| :----- | :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/health`             | Health check returning `{ "ok": true }`.                                                                                                                                       |
+| `POST` | `/api/career/strategist`  | Agent Call A (Profile Analyst + Career Strategist): returns summary, 3 careers, stream/next-step advice, 4-phase roadmap, alternatives, skills, 7-day plan, and 3 projects.    |
+| `POST` | `/api/career/scout-coach` | Agent Call B (Opportunity Scout + Identity Coach + Weekly Planner): returns verified opportunity IDs, identity copy, 5 interview Q&As, readiness score, and 5 weekly tasks.    |
+| `POST` | `/api/career/match`       | Evaluates a pasted internship/job/hackathon description against the student profile and returns match score, verdict, skill gaps, tailored bullets, cover note, and prep plan. |
+| `POST` | `/api/career/chat`        | Contextual AI Career Agent chat and mock interview endpoint aware of the student’s complete Career OS plan.                                                                    |
 
 ---
 
-## Testing
+## Project Structure
 
-Summit uses **Vitest** for automated unit testing across server helpers, catalog integrity, and client persistence:
+```text
+server.ts                     # Concise Express server entry point
+src/
+  server/
+    app.ts                    # Express middleware, headers, rate limit, SPA serving
+    config.ts                 # Environment & server constants (models, limits, routes)
+    gemini.ts                 # Server-only @google/genai client & fallback runner
+    prompts.ts                # System instructions & prompt builders
+    schemas.ts                # Gemini structured JSON responseSchemas
+    aiHelpers.ts              # Safe JSON parser, model fallback, catalog sanitizers
+    validation.ts             # Request payload validation & bounds enforcement
+    rateLimit.ts              # Per-IP fixed-window rate limiter
+    errors.ts                 # Unified ApiError class & status mapper
+    logger.ts                 # Structured server logger with secret redaction
+    routes/                   # One handler per route (health, strategist, scoutCoach, match, chat)
+  components/
+    ui/                       # Shared primitives (Card, SectionHeader, CopyButton, Checkbox, Badge, EmptyState)
+    tabs/                     # One file per dashboard tab (DiscoverTab ... AgentTab)
+  hooks/                      # Custom hooks (usePersistentState, useCareerPlan, useChat, useOpportunityMatch)
+  lib/                        # Pure helpers (storage, http, dates, urls, progress, constants)
+  data/catalog.ts             # Verified directory of 26 opportunities & 20 learning resources
+  types/career.ts             # Shared TypeScript domain interfaces
+tests/                        # Vitest unit & React Testing Library component tests
+```
+
+---
+
+## Testing & Quality Scripts
+
+Summit uses **Vitest**, **React Testing Library**, **TypeScript (`strict: true`)**, **ESLint** (`typescript-eslint`, `react-hooks`, `jsx-a11y`), and **Prettier**:
 
 ```bash
-npm test
+npm run typecheck   # Strict TypeScript check (tsc --noEmit)
+npm run lint        # ESLint flat config with hooks & accessibility rules
+npm run format      # Format codebase with Prettier
+npm test            # Run all Vitest unit & React component tests
+npm run check       # Run typecheck + lint + test together
 ```
 
 Test coverage includes:
+
 - **Catalog Validation (`tests/catalog.test.ts`):** Verifies all 26 opportunities and 20 resources use `https://` URLs with unique IDs, unknown/invented IDs are dropped, duplicates are removed, and scores stay within valid bounds.
 - **Safe JSON Parsing & Model Fallback (`tests/aiHelpers.test.ts`):** Verifies markdown fence stripping, malformed JSON handling, single 1.5s retry + sequential fallback (`gemini-3.5-flash-lite` → `gemini-3.5-flash` → `gemini-3.1-flash-lite`) on `429`/`503`/`RESOURCE_EXHAUSTED`/`UNAVAILABLE`, immediate fallback on `404`, and API key redaction in logs.
 - **Server Validation & Rate Limiting (`tests/validation.test.ts`):** Verifies strict request body validation, field size limits, and per-IP rate limiting across all `/api/career/*` endpoints.
 - **Browser Persistence (`tests/storage.test.ts`):** Verifies `localStorage` save/load/clear flows and safe recovery from corrupted JSON.
+- **React Components (`tests/components.test.tsx`):** Verifies the Onboarding sample student button populates Ravi's profile, Dashboard tabs navigate with keyboard arrow/Home/End keys, and `CopyButton` copies text and displays the Copied state.
 
 ---
 
@@ -125,4 +162,4 @@ Test coverage includes:
 
 ---
 
-*You stay in control — Summit suggests, you decide.*
+_You stay in control — Summit suggests, you decide._

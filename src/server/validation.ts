@@ -8,9 +8,7 @@ import type {
   UserProfile,
 } from '../types/career.ts';
 
-export type ValidationResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
+export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const VALID_STAGES = new Set<string>(STAGES.map((s) => s.id));
 const VALID_RIASEC_KEYS: RiasecKey[] = [
@@ -222,12 +220,7 @@ export function validateMatchRequest(body: unknown): ValidationResult<{
   if (!isRecord(body)) {
     return { ok: false, error: 'Invalid request body.' };
   }
-  const oppRes = readBoundedString(
-    body.opportunityText,
-    'Opportunity description',
-    8000,
-    true
-  );
+  const oppRes = readBoundedString(body.opportunityText, 'Opportunity description', 8000, true);
   if (!oppRes.ok) {
     return {
       ok: false,

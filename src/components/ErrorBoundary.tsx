@@ -32,11 +32,10 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen bg-[#F6FAFE] flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-4">
-            <h1 className="text-xl font-semibold text-slate-900">
-              Something went wrong in Summit
-            </h1>
+            <h1 className="text-xl font-semibold text-slate-900">Something went wrong in Summit</h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              We ran into an unexpected display issue. You can reload safely or start with a fresh profile.
+              We ran into an unexpected display issue. You can reload safely or start with a fresh
+              profile.
             </p>
             <div className="flex items-center justify-center gap-3 pt-2">
               <button

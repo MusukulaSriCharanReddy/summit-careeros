@@ -5,10 +5,7 @@ import {
   RESOURCES_BY_ID,
   RESOURCES_CATALOG,
 } from '../src/data/catalog.ts';
-import {
-  sanitizeScoutCoachOutput,
-  sanitizeStrategistOutput,
-} from '../src/server/aiHelpers.ts';
+import { sanitizeScoutCoachOutput, sanitizeStrategistOutput } from '../src/server/aiHelpers.ts';
 import type { ScoutCoachResult, StrategistResult } from '../src/types/career.ts';
 
 describe('Catalog integrity and ID validation', () => {

@@ -1,14 +1,19 @@
 import { OPPORTUNITIES_BY_ID, RESOURCES_BY_ID } from '../data/catalog.ts';
 import type { ScoutCoachResult, StrategistResult } from '../types/career.ts';
+import {
+  MODEL_FALLBACK_LIST,
+  MODEL_MAX_ATTEMPTS,
+  MODEL_RETRY_DELAY_MS,
+  type SupportedModel,
+} from './config.ts';
 
-/** Ordered Gemini model fallback chain prioritized for free-tier reliability. */
-export const MODEL_FALLBACK_LIST = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3.1-flash-lite',
-] as const;
+export { MODEL_FALLBACK_LIST, type SupportedModel };
 
-export type SupportedModel = (typeof MODEL_FALLBACK_LIST)[number];
+const MAX_LOG_ERROR_LENGTH = 300;
+const MAX_RETRY_LOG_PREVIEW = 120;
+const MAX_CAREER_OPTIONS = 3;
+const MAX_OPPORTUNITIES = 6;
+const DEFAULT_READINESS_SCORE = 35;
 
 /**
  * Redacts potential API keys or bearer tokens before writing any error text to logs.
@@ -18,7 +23,7 @@ export function sanitizeErrorForLog(err: unknown): string {
   return raw
     .replace(/AIza[0-9A-Za-z\-_]{20,}/g, '[REDACTED_KEY]')
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
-    .slice(0, 300);
+    .slice(0, MAX_LOG_ERROR_LENGTH);
 }
 
 /**
@@ -46,14 +51,30 @@ export function safeParseModelJson<T>(rawText: string): T {
   }
 }
 
+/** Minimal logger surface used during model fallback execution. */
+export interface FallbackLogger {
+  log: (message: string) => void;
+  warn: (message: string) => void;
+}
+
+/** Configuration options for generateWithModelFallback. */
 export interface ModelFallbackOptions {
   label: string;
   models?: readonly string[];
   retryDelayMs?: number;
   callModel: (model: string) => Promise<string>;
   sleep?: (ms: number) => Promise<void>;
-  logger?: Pick<Console, 'log' | 'warn'>;
+  logger?: FallbackLogger;
 }
+
+const DEFAULT_FALLBACK_LOGGER: FallbackLogger = {
+  log: (message: string) => {
+    process.stdout.write(`${message}\n`);
+  },
+  warn: (message: string) => {
+    process.stderr.write(`${message}\n`);
+  },
+};
 
 /**
  * Executes a structured Gemini call with automatic single retry (~1.5s) on transient
@@ -66,10 +87,10 @@ export async function generateWithModelFallback<T>(
   const {
     label,
     models = MODEL_FALLBACK_LIST,
-    retryDelayMs = 1500,
+    retryDelayMs = MODEL_RETRY_DELAY_MS,
     callModel,
     sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
-    logger = console,
+    logger = DEFAULT_FALLBACK_LOGGER,
   } = options;
 
   let lastError: unknown;
@@ -78,7 +99,7 @@ export async function generateWithModelFallback<T>(
     const model = models[i];
     const hasNextModel = i < models.length - 1;
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < MODEL_MAX_ATTEMPTS; attempt++) {
       try {
         const rawText = await callModel(model);
         const parsed = safeParseModelJson<T>(rawText);
@@ -89,13 +110,9 @@ export async function generateWithModelFallback<T>(
         const msg = sanitizeErrorForLog(err);
 
         const isNotFound =
-          msg.includes('404') ||
-          msg.includes('NOT_FOUND') ||
-          msg.includes('is not found');
+          msg.includes('404') || msg.includes('NOT_FOUND') || msg.includes('is not found');
         if (isNotFound && hasNextModel) {
-          logger.warn(
-            `[Summit AI] ${label}: model ${model} unavailable (404), trying next model.`
-          );
+          logger.warn(`[Summit AI] ${label}: model ${model} unavailable (404), trying next model.`);
           break;
         }
 
@@ -119,7 +136,7 @@ export async function generateWithModelFallback<T>(
 
         if (attempt === 0) {
           logger.warn(
-            `[Summit AI] ${label}: ${model} failed (${msg.slice(0, 120)}), retrying once after ${retryDelayMs}ms...`
+            `[Summit AI] ${label}: ${model} failed (${msg.slice(0, MAX_RETRY_LOG_PREVIEW)}), retrying once after ${retryDelayMs}ms...`
           );
           await sleep(retryDelayMs);
         } else if (hasNextModel) {
@@ -141,7 +158,7 @@ export async function generateWithModelFallback<T>(
 export function sanitizeStrategistOutput(parsed: StrategistResult): StrategistResult {
   return {
     ...parsed,
-    careers: (parsed.careers || []).slice(0, 3).map((c) => ({
+    careers: (parsed.careers || []).slice(0, MAX_CAREER_OPTIONS).map((c) => ({
       ...c,
       fit: Math.max(0, Math.min(100, Math.round(Number(c.fit) || 0))),
     })),
@@ -172,9 +189,12 @@ export function sanitizeScoutCoachOutput(parsed: ScoutCoachResult): ScoutCoachRe
 
   return {
     ...parsed,
-    opportunities: validOpportunities.slice(0, 6),
+    opportunities: validOpportunities.slice(0, MAX_OPPORTUNITIES),
     readiness: {
-      score: Math.max(0, Math.min(100, Math.round(Number(parsed.readiness?.score) || 35))),
+      score: Math.max(
+        0,
+        Math.min(100, Math.round(Number(parsed.readiness?.score) || DEFAULT_READINESS_SCORE))
+      ),
       strengths: Array.isArray(parsed.readiness?.strengths) ? parsed.readiness.strengths : [],
       gaps: Array.isArray(parsed.readiness?.gaps) ? parsed.readiness.gaps : [],
     },
@@ -189,23 +209,27 @@ export function formatFriendlyError(err: unknown): { status: number; message: st
   if (raw.includes('GEMINI_API_KEY is not configured')) {
     return {
       status: 500,
-      message: 'The AI service key is not set up yet. Please check Settings > Secrets and try again.',
+      message:
+        'The AI service key is not set up yet. Please check Settings > Secrets and try again.',
     };
   }
   if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED') || raw.includes('403')) {
     return {
       status: 403,
-      message: 'The AI service key could not be verified. Please check Settings > Secrets and try again.',
+      message:
+        'The AI service key could not be verified. Please check Settings > Secrets and try again.',
     };
   }
   if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
     return {
       status: 429,
-      message: 'Summit is busy right now due to high demand. Please wait a few seconds and click Try again.',
+      message:
+        'Summit is busy right now due to high demand. Please wait a few seconds and click Try again.',
     };
   }
   return {
     status: 502,
-    message: 'Summit had trouble reaching the AI service right now. Please click Try again in a moment.',
+    message:
+      'Summit had trouble reaching the AI service right now. Please click Try again in a moment.',
   };
 }

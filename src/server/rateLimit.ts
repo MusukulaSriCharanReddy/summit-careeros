@@ -51,10 +51,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
     }
 
     if (existing.count >= maxRequests) {
-      const retryAfterSeconds = Math.max(
-        1,
-        Math.ceil((existing.resetAt - currentTime) / 1000)
-      );
+      const retryAfterSeconds = Math.max(1, Math.ceil((existing.resetAt - currentTime) / 1000));
       return {
         allowed: false,
         remaining: 0,

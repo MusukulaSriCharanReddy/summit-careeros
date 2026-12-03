@@ -1,23 +1,18 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ArrowRight, UserCheck } from 'lucide-react';
-import {
-  HOURS_OPTIONS,
-  INTEREST_OPTIONS,
-  RIASEC_ITEMS,
-  SAMPLE_STUDENT_PROFILE,
-  STAGES,
-  STRENGTH_OPTIONS,
-} from '../data/catalog.ts';
+import { SAMPLE_STUDENT_PROFILE, STAGES } from '../data/catalog.ts';
 import type { RiasecAnswer, RiasecKey, StageId, UserProfile } from '../types/career.ts';
 import { MountainPeakLogo } from './Header.tsx';
+import { InterestStrengthSection } from './InterestStrengthSection.tsx';
+import { RiasecCheckSection } from './RiasecCheckSection.tsx';
 
-interface OnboardingScreenProps {
+/** Props for Screen 1 student onboarding form. */
+export interface OnboardingScreenProps {
   initialProfile: UserProfile;
   onSubmit: (profile: UserProfile) => void;
 }
 
-const RIASEC_ANSWERS: RiasecAnswer[] = ['No', 'Somewhat', 'Love it'];
-
+/** Screen 1: Single-card onboarding form with sample student prefill and RIASEC interest check. */
 export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenProps) {
   const [profile, setProfile] = useState<UserProfile>(initialProfile);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -25,8 +20,9 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
 
   const selectedStageObj = STAGES.find((s) => s.id === profile.stage) ?? STAGES[0];
 
-  const toggleItem = (list: string[], item: string): string[] =>
-    list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
+  const handleUpdate = (patch: Partial<UserProfile>) => {
+    setProfile((prev) => ({ ...prev, ...patch }));
+  };
 
   const handleLoadSample = () => {
     setProfile({
@@ -46,7 +42,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
     }));
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!profile.name.trim()) {
       setValidationError('Please enter your name so Summit can personalize your Career OS.');
@@ -80,7 +76,8 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
             Tell Summit about where you are today
           </h1>
           <p className="text-base text-slate-600 leading-relaxed">
-            Share a few honest details about your studies, interests, and time. Summit builds a practical, India-ready career plan you can edit and follow at your own pace.
+            Share a few honest details about your studies, interests, and time. Summit builds a
+            practical, India-ready career plan you can edit and follow at your own pace.
           </p>
         </div>
 
@@ -97,7 +94,8 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
       {sampleLoaded && (
         <div className="mb-6 px-4 py-3 rounded-xl bg-sky-50/90 border border-sky-200/70 text-sm text-sky-900 flex items-center justify-between gap-4">
           <span>
-            Loaded sample profile: <strong>Ravi</strong> (Class 10, SSC 82%, Hyderabad). Feel free to edit anything or build the Career OS right away.
+            Loaded sample profile: <strong>Ravi</strong> (Class 10, SSC 82%, Hyderabad). Feel free
+            to edit anything or build the Career OS right away.
           </span>
         </div>
       )}
@@ -106,7 +104,6 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
         onSubmit={handleFormSubmit}
         className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-6 sm:p-10 space-y-10"
       >
-        {/* Section 1: About you */}
         <section className="space-y-6">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">1. About you</h2>
@@ -124,21 +121,24 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
                 id="student-name"
                 type="text"
                 value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                onChange={(e) => handleUpdate({ name: e.target.value })}
                 placeholder="e.g., Ravi, Ananya, Kabir"
                 className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="student-location" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="student-location"
+                className="block text-sm font-medium text-slate-700"
+              >
                 City / State
               </label>
               <input
                 id="student-location"
                 type="text"
                 value={profile.location}
-                onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+                onChange={(e) => handleUpdate({ location: e.target.value })}
                 placeholder="e.g., Hyderabad, Telangana"
                 className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
               />
@@ -157,7 +157,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
                     key={stage.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setProfile({ ...profile, stage: stage.id as StageId })}
+                    onClick={() => handleUpdate({ stage: stage.id as StageId })}
                     className={`px-3.5 py-2 text-sm font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                       active
                         ? 'bg-sky-600 text-white border-sky-600'
@@ -179,7 +179,7 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
               id="student-details"
               type="text"
               value={profile.details}
-              onChange={(e) => setProfile({ ...profile, details: e.target.value })}
+              onChange={(e) => handleUpdate({ details: e.target.value })}
               placeholder={selectedStageObj.detailsPlaceholder}
               className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
             />
@@ -188,209 +188,11 @@ export function OnboardingScreen({ initialProfile, onSubmit }: OnboardingScreenP
 
         <hr className="border-slate-100" />
 
-        {/* Section 2: Interests & Strengths */}
-        <section className="space-y-7">
-          <div className="space-y-3">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">2. Interests & strengths</h2>
-              <p className="text-sm text-slate-500 mt-0.5">
-                Pick as many areas as genuinely appeal to you.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <span id="interests-group-label" className="block text-sm font-medium text-slate-700">
-                Areas of interest <span className="text-sky-600">*</span>
-              </span>
-              <div role="group" aria-labelledby="interests-group-label" className="flex flex-wrap gap-2">
-                {INTEREST_OPTIONS.map((interest) => {
-                  const selected = profile.interests.includes(interest);
-                  return (
-                    <button
-                      key={interest}
-                      type="button"
-                      onClick={() =>
-                        setProfile({
-                          ...profile,
-                          interests: toggleItem(profile.interests, interest),
-                        })
-                      }
-                      aria-pressed={selected}
-                      className={`px-3.5 py-2 text-sm rounded-xl border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
-                        selected
-                          ? 'bg-sky-50 text-sky-800 border-sky-300 font-medium'
-                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {interest}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <span id="strengths-group-label" className="block text-sm font-medium text-slate-700">
-              Your natural strengths
-            </span>
-            <div role="group" aria-labelledby="strengths-group-label" className="flex flex-wrap gap-2">
-              {STRENGTH_OPTIONS.map((strength) => {
-                const selected = profile.strengths.includes(strength);
-                return (
-                  <button
-                    key={strength}
-                    type="button"
-                    onClick={() =>
-                      setProfile({
-                        ...profile,
-                        strengths: toggleItem(profile.strengths, strength),
-                      })
-                    }
-                    aria-pressed={selected}
-                    className={`px-3.5 py-2 text-sm rounded-xl border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
-                      selected
-                        ? 'bg-sky-50 text-sky-800 border-sky-300 font-medium'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {strength}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="space-y-1.5">
-              <label htmlFor="subjects-hobbies" className="block text-sm font-medium text-slate-700">
-                Favourite subjects or hobbies
-              </label>
-              <input
-                id="subjects-hobbies"
-                type="text"
-                value={profile.subjectsHobbies}
-                onChange={(e) => setProfile({ ...profile, subjectsHobbies: e.target.value })}
-                placeholder="e.g., Maths, computers, drawing, cricket"
-                className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="existing-skills" className="block text-sm font-medium text-slate-700">
-                Skills you already have
-              </label>
-              <input
-                id="existing-skills"
-                type="text"
-                value={profile.existingSkills}
-                onChange={(e) => setProfile({ ...profile, existingSkills: e.target.value })}
-                placeholder="e.g., Basic Python, Excel, video editing, or None yet"
-                className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <div className="sm:col-span-2 space-y-1.5">
-              <label htmlFor="dream-goal" className="block text-sm font-medium text-slate-700">
-                Dream or career goal
-              </label>
-              <input
-                id="dream-goal"
-                type="text"
-                value={profile.dreamGoal}
-                onChange={(e) => setProfile({ ...profile, dreamGoal: e.target.value })}
-                placeholder="Not sure yet? That's okay"
-                className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <span id="hours-group-label" className="block text-sm font-medium text-slate-700">
-                Hours per week
-              </span>
-              <div
-                role="group"
-                aria-labelledby="hours-group-label"
-                className="grid grid-cols-5 gap-1.5 p-1 bg-slate-100/80 rounded-xl"
-              >
-                {HOURS_OPTIONS.map((hrs) => {
-                  const active = profile.hoursPerWeek === hrs;
-                  return (
-                    <button
-                      key={hrs}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setProfile({ ...profile, hoursPerWeek: hrs })}
-                      className={`py-2 text-xs font-mono tabular-nums font-medium rounded-lg transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-white text-sky-700 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {hrs}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
+        <InterestStrengthSection profile={profile} onUpdate={handleUpdate} />
 
         <hr className="border-slate-100" />
 
-        {/* Section 3: Quick interest check (RIASEC) */}
-        <section className="space-y-5">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">3. Quick interest check</h2>
-            <p className="text-sm text-slate-500 mt-0.5">
-              How much do you enjoy each kind of activity? There are no right or wrong answers.
-            </p>
-          </div>
-
-          <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
-            {RIASEC_ITEMS.map((item) => {
-              const current = profile.riasec[item.key];
-              return (
-                <div
-                  key={item.key}
-                  className="p-4 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{item.statement}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{item.label}</p>
-                  </div>
-
-                  <div
-                    role="group"
-                    aria-label={item.statement}
-                    className="inline-flex p-1 bg-slate-100/90 rounded-lg shrink-0 self-start sm:self-center"
-                  >
-                    {RIASEC_ANSWERS.map((ans) => {
-                      const active = current === ans;
-                      return (
-                        <button
-                          key={ans}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => handleRiasecChange(item.key, ans)}
-                          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                            active
-                              ? 'bg-white text-sky-700 shadow-xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {ans}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <RiasecCheckSection riasec={profile.riasec} onChange={handleRiasecChange} />
 
         {validationError && (
           <div

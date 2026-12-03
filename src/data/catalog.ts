@@ -157,13 +157,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   },
 };
 
-const ALL_STAGES: StageId[] = [
-  'class10',
-  'inter',
-  'college',
-  'graduate',
-  'professional',
-];
+const ALL_STAGES: StageId[] = ['class10', 'inter', 'college', 'graduate', 'professional'];
 
 export const OPPORTUNITIES_CATALOG: OpportunityCatalogItem[] = [
   {
@@ -365,7 +359,11 @@ export const RESOURCES_CATALOG: ResourceCatalogItem[] = [
   { id: 'kagglelearn', title: 'Kaggle Learn', url: 'https://www.kaggle.com/learn' },
   { id: 'deeplearningai', title: 'DeepLearning.AI', url: 'https://www.deeplearning.ai' },
   { id: 'mslearn', title: 'Microsoft Learn', url: 'https://learn.microsoft.com/training' },
-  { id: 'googlecert', title: 'Google Career Certificates', url: 'https://grow.google/certificates' },
+  {
+    id: 'googlecert',
+    title: 'Google Career Certificates',
+    url: 'https://grow.google/certificates',
+  },
   { id: 'coursera', title: 'Coursera', url: 'https://www.coursera.org' },
   { id: 'canva', title: 'Canva Design School', url: 'https://www.canva.com/designschool' },
   { id: 'varsity', title: 'Zerodha Varsity', url: 'https://zerodha.com/varsity' },
@@ -373,11 +371,13 @@ export const RESOURCES_CATALOG: ResourceCatalogItem[] = [
   { id: 'nta', title: 'NTA (JEE, NEET, CUET)', url: 'https://nta.ac.in' },
 ];
 
-export const OPPORTUNITIES_BY_ID: Record<string, OpportunityCatalogItem> =
-  Object.fromEntries(OPPORTUNITIES_CATALOG.map((item) => [item.id, item]));
+export const OPPORTUNITIES_BY_ID: Record<string, OpportunityCatalogItem> = Object.fromEntries(
+  OPPORTUNITIES_CATALOG.map((item) => [item.id, item])
+);
 
-export const RESOURCES_BY_ID: Record<string, ResourceCatalogItem> =
-  Object.fromEntries(RESOURCES_CATALOG.map((item) => [item.id, item]));
+export const RESOURCES_BY_ID: Record<string, ResourceCatalogItem> = Object.fromEntries(
+  RESOURCES_CATALOG.map((item) => [item.id, item])
+);
 
 export function getStageLabel(stage: StageId): string {
   return STAGES.find((s) => s.id === stage)?.label ?? stage;

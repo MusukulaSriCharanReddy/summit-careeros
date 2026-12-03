@@ -13,16 +13,12 @@ describe('safeParseModelJson', () => {
   });
 
   it('strips markdown json code fences', () => {
-    const res = safeParseModelJson<{ reply: string }>(
-      '```json\n{"reply":"Hello Ravi"}\n```'
-    );
+    const res = safeParseModelJson<{ reply: string }>('```json\n{"reply":"Hello Ravi"}\n```');
     expect(res).toEqual({ reply: 'Hello Ravi' });
   });
 
   it('extracts JSON object surrounded by stray text', () => {
-    const res = safeParseModelJson<{ score: number }>(
-      'Here is your result:\n{"score":88}\nDone.'
-    );
+    const res = safeParseModelJson<{ score: number }>('Here is your result:\n{"score":88}\nDone.');
     expect(res).toEqual({ score: 88 });
   });
 
