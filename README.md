@@ -6,7 +6,7 @@
 
 Built for **PromptWars x InTheLoop 2026 (ACE Engineering College)** in Google AI Studio with Gemini, and deployed on **Google Cloud Run**.
 
-**Live Demo:** [https://summit-ai-career-os-r55senuhbq-as.a.run.app](https://summit-ai-career-os-r55senuhbq-as.a.run.app)
+**Live Demo:** [https://summit-v2-ai-career-os.ai.studio/](https://summit-v2-ai-career-os.ai.studio/)
 
 ---
 
